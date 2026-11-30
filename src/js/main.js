@@ -13,13 +13,13 @@ import { state, setState } from "./core/state.js";
 import { on } from "./core/events.js";
 import { setTimeline, play as playTimeline } from "./core/timeline.js";
 import { ensureAudio } from "./audio/mixer.js";
-import { speak, setVoiceProfile, getVoiceState, setSpeechEnabled } from "./audio/voice.js";
+import { speak, setVoiceProfile, getVoiceState, setSpeechEnabled, setVoiceClips } from "./audio/voice.js";
 import { playSfx, playDinoRoar, setSfxMap } from "./audio/sfx.js";
 import { createHud } from "./ui/hud.js";
-import { renderCharacter, playRoar, playHatch, playUnlock, playComplete, lookAt } from "./ui/character-render.js";
+import { renderCharacter, playRoar, playHatch, playUnlock, playComplete, lookAt, setMood } from "./ui/character-render.js";
 import { haptic } from "./ui/haptics.js";
 import { burst, startAmbientSnow, startAmbientWeather } from "./ui/particles.js";
-import { animate } from "./ui/motion.js";
+import { animate, pressFeedback, releaseFeedback } from "./ui/motion.js";
 import { APP } from "./core/config.js";
 import { verbLabel, verbById } from "./core/verbs.js";
 import { renderLevelMap } from "./ui/levelmap.js";
@@ -29,12 +29,10 @@ import { renderParentReport } from "./ui/parent-report.js";
 import { runAssessment, nextPhase } from "./ui/assessment-ui.js";
 import { createAudioSettings } from "./ui/settings-audio.js";
 import { createPreferencesPanel, applyPreferences, showVisualFallback, hideVisualFallback, getPreferences } from "./ui/a11y.js";
-import {
-    describeOption,
-    describeOptions
-} from "./ui/option-visual.js";
+import { describeOptions } from "./ui/option-visual.js";
 import { createTutorial } from "./ui/tutorial.js";
-import { showLetter as showLetterScene, showStoryScene } from "./ui/story.js";
+import { showLetter as showLetterScene, showStoryScene, renderInkChoices, hideInkChoices } from "./ui/story.js";
+import { createStoryInk, loadStoryInkData } from "./data/story-ink.js";
 import { showPaywall } from "./ui/paywall.js";
 import { buildShareCard, shareToLine } from "./ui/share-card.js";
 import { loadProgress, saveProgress, recordLevelResult, unlockDex, updateStreak, todayString } from "./core/progress.js";
@@ -45,7 +43,7 @@ import { track, trackShare, flush as flushTelemetry } from "./core/telemetry.js"
 import { referralCode, consumeReferral } from "./core/referral.js";
 import { createMasteryEntry, updateMastery } from "./core/mastery.js";
 import { buildScene, setParallax, applyTheme, setScenePalettes } from "./ui/parallax.js";
-import { setMusicMap, playMusic, stopMusic, playSceneMusic, stopSceneMusic, hasSceneMusic } from "./audio/music.js";
+import { setMusicMap, playMusic, stopMusic, playSceneMusic, stopSceneMusic, hasSceneMusic, setMusicIntensity } from "./audio/music.js";
 import { showOfflineNotice, hideOfflineNotice } from "./ui/weather.js";
 import {
     feedbackCorrect,
@@ -365,6 +363,8 @@ async function boot() {
     await loadTimeline();
     await loadSfx();
     await loadMusic();
+    await loadVoiceClips();
+    await loadStoryInkData();
     await loadChildVoice();
     await loadScenes();
     await loadAssessmentData();
@@ -465,6 +465,20 @@ async function loadSfx() {
         if (res.ok) setSfxMap(await res.json());
     } catch (err) {
         console.warn("[main] 音效定義載入失敗", err);
+    }
+}
+
+/**
+ * B4：載入預錄語音索引（離線 .m4a）。
+ *
+ * 載入失敗不影響主流程 —— 語音會自動 fallback 到 Web Speech API。
+ */
+async function loadVoiceClips() {
+    try {
+        const res = await fetch("./content/voice-clips.json", { cache: "no-cache" });
+        if (res.ok) setVoiceClips(await res.json());
+    } catch (err) {
+        console.warn("[main] 預錄語音索引載入失敗", err);
     }
 }
 
@@ -846,6 +860,52 @@ function showChapterScene(chapter, onClose) {
         return;
     }
 
+    // C3：章節互動二選一分岐（inkjs）——
+    // 故事推進到**最後一句**時才顯示 2 顆大按鈕供幼兒選擇；
+    // 選擇後顯示恐龍專屬回應，孩子再按 CTA 即可結束過場。
+    const ink = createStoryInk(chapter, unlockedDinoCount());
+    /** @type {boolean} 是否正在等待玩家做出互動選擇 */
+    let inkPending = false;
+    /** @type {boolean} 互動選項是否已掛載過 */
+    let inkMounted = false;
+
+    /**
+     * 抵達最後一句時的互動掛載回呼。
+     * @returns {boolean} true 代表需等待玩家選擇
+     */
+    const onFinalBeat = () => {
+        if (inkMounted) return inkPending;
+        const beat = ink.current();
+        if (!beat.choices.length) return false;
+        inkMounted = true;
+        inkPending = true;
+        const storyRoot = $("story-root");
+        if (!storyRoot) {
+            inkPending = false;
+            return false;
+        }
+        renderInkChoices(storyRoot, beat.choices, (idx) => {
+            const reply = ink.choose(idx);
+            hideInkChoices(storyRoot);
+            const textEl = storyRoot.querySelector("#story-beat-text");
+            if (textEl) textEl.textContent = reply.text;
+            playSfx("ui.confirm");
+            const mount = document.getElementById("santa-container");
+            if (mount) setMood(mount, "happy");
+            // 互動完成 → 允許 CTA 關閉過場
+            inkPending = false;
+            const cta = storyRoot.querySelector("#story-cta");
+            if (cta && /** @type {HTMLElement} */ (cta).focus) {
+                /** @type {HTMLElement} */ (cta).focus();
+            }
+        });
+        // 安全閘：若選項按鈕實際未渲染出來，不得卡住過場（避免軟鎖）
+        if (!storyRoot.querySelector("#story-ink-choices .ink-choice")) {
+            inkPending = false;
+        }
+        return inkPending;
+    };
+
     showStoryScene(root, {
         title: arc.sceneTitle?.[locale] || arc.sceneTitle?.["zh-TW"] || arc.title?.[locale] || "",
         tagline: arc.sceneTagline?.[locale] || arc.sceneTagline?.["zh-TW"] || "",
@@ -859,7 +919,36 @@ function showChapterScene(chapter, onClose) {
         // V4：關閉故事過場後立即清空殘留文字，避免長信滲漏到關卡 HUD
         clearRoundHud();
         onClose();
-    });
+    }, onFinalBeat);
+}
+
+/**
+ * 取得目前已解鎖的恐龍數量（供章節彩蛋台詞使用）。
+ *
+ * 資料來源為記憶體中的 `progress.unlockedDex`（權威來源），
+ * 讀取失敗時才回退到 localStorage 的舊格式。
+ *
+ * @returns {number}
+ */
+function unlockedDinoCount() {
+    try {
+        if (Array.isArray(progress?.unlockedDex)) return progress.unlockedDex.length;
+    } catch {
+        // 讀取失敗 → 往下走 localStorage fallback
+    }
+    try {
+        const raw = localStorage.getItem("mumu.dex");
+        if (!raw) return 0;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.length;
+        if (parsed && typeof parsed === "object") {
+            const list = parsed.unlocked || parsed.entries || parsed.dex;
+            if (Array.isArray(list)) return list.length;
+        }
+    } catch {
+        // 讀取失敗 → 視為 0
+    }
+    return 0;
 }
 
 /**
@@ -1035,20 +1124,14 @@ function showLevelMap() {
     });
 
     // F8：地圖必須有「返回」路徑（回到角色選擇）
-    // 同上：重建前先移除既有節點，避免產生多個同 id 的按鈕。
-    overlay.querySelector("#levelmap-back")?.remove();
-    const back = document.createElement("button");
-    back.className = "level-btn level-btn--secondary overlay__back";
-    back.id = "levelmap-back";
-    back.type = "button";
-    back.setAttribute("aria-label", locale === "en-US" ? "Back" : "返回");
-    back.textContent = locale === "en-US" ? "Back" : "返回";
-    back.addEventListener("click", () => {
+    // P2：返回鈕已改由 levelmap.js 渲染於 .levelmap__header 標題列內
+    //（與標題同行左右對齊，非 position: fixed），翻頁時會一併重建。
+    // 此處僅監聽事件即可，不得再另外建立節點（否則會出現兩個返回鈕）。
+    overlay.addEventListener("levelmap:back", () => {
         overlay.classList.add("hidden");
         popOverlay();
         showCharacterSelect();
     });
-    overlay.appendChild(back);
 
     overlay.classList.remove("hidden");
     pushOverlay("levelmap");
@@ -1084,6 +1167,8 @@ function startLevel(levelId) {
     // 三支柱整合：切換場景時，音樂（playSceneMusic）與場景色票（applyTheme）必須同步
     applySceneAudio(level.scene);
     applySceneVisual(level.scene);
+    // B3：進入新關卡 → 配樂強度重置回 base 層
+    setMusicIntensity(0);
     setState({ level: levelId, chapter: level.chapter, verb: level.verb });
 
     hud.update({
@@ -1578,6 +1663,10 @@ on("round:correct", () => {
     // 角色專屬的慶祝音效（content/characters.json 的 traits.celebrate）
     playCompanionSfx("celebrate");
 
+    // B3：雙層自適應配樂 —— 連對 2 題以上淡入 melody 層（更明亮熱鬧）
+    // state.combo 由 session.js 在答對時遞增、答錯時歸零
+    setMusicIntensity(state.combo >= 2 ? 1 : state.combo === 1 ? 0.5 : 0);
+
     // 選項按鈕的成功動畫（放大回彈 + 綠色描邊）
     const btn = document.querySelector(".control-btn--chosen") || document.querySelector(".control-btn");
     if (btn) {
@@ -1592,6 +1681,9 @@ on("round:correct", () => {
 on("round:wrong", () => {
     // Step 128：友善提示（hint mood，**不得** sad、不得負面音效）
     feedbackWrong();
+
+    // B3：答錯 → 連對計數歸零，配樂回到僅 base 層
+    setMusicIntensity(0);
 
     // 不得有倒數、扣分、負面音效
     setStatus(locale === "en-US" ? "Try again!" : "再試一次！");
@@ -1672,7 +1764,7 @@ function renderRound() {
         <div class="controls-grid grid-3">${optionViews.map((/** @type {any} */ v) => `
         <button class="control-btn control-btn--badge" data-item="${escapeAttr(v.id)}" type="button"
                 aria-label="${escapeAttr(v.label || v.id)}">
-            <span class="control-btn__no" aria-hidden="true">${v.no}</span>
+            ${v.badge}
             ${v.hasImage
                 ? `<img class="control-btn__art" src="${escapeAttr(v.image)}" alt="" />`
                 : `<span class="control-btn__glyph" aria-hidden="true">${v.glyph}</span>`}
@@ -1682,11 +1774,17 @@ function renderRound() {
     `;
 
     controls.querySelectorAll("[data-item]").forEach((btn) => {
-        btn.addEventListener("click", () => {
+        const el = /** @type {HTMLElement} */ (btn);
+        // A3：觸壓回饋（pointerdown 縮放、pointerup 彈性回彈）
+        el.addEventListener("pointerdown", () => pressFeedback(el));
+        el.addEventListener("pointerup", () => releaseFeedback(el));
+        el.addEventListener("pointercancel", () => releaseFeedback(el));
+        el.addEventListener("pointerleave", () => releaseFeedback(el));
+        el.addEventListener("click", () => {
             if (state.locked) return;
             haptic("tap");
             playSfx("ui.tap");
-            const id = /** @type {HTMLElement} */ (btn).dataset.item || "";
+            const id = el.dataset.item || "";
             session.answer(id);
             if (kind === "sequence") updateSequenceProgress();
         });
@@ -1936,6 +2034,21 @@ function wire() {
     replayBtn?.addEventListener("click", () => {
         session?.replay();
         playSfx("ui.listen");
+
+        /*
+         * P4：重播時**必定**以當題的結構化 cards 顯示 1:1 視覺圖卡 ——
+         * 幼兒重播時需要重新對應「看到的圖」與「該按的鈕」。
+         * 若當題無引擎（例如回合已結束），則不顯示，避免殘留舊圖卡。
+         */
+        const cards = currentRoundCards();
+        if (cards.length) {
+            const root = document.getElementById("tv-view") || document.body;
+            showVisualFallback(root, {
+                cards,
+                reason: "replay",
+                locale
+            });
+        }
     });
 
     // 工具列「回地圖」（V3）：關卡進行中隨時可回選關畫面
@@ -2140,8 +2253,13 @@ function wire() {
         root.classList.remove("hidden");
         audioSettings?.reload();
 
-        // 面板內加上面板切換與關閉（V3：集中於卡片底部動作列）
+        /*
+         * P5：面板內的次要操作鈕改為**緊湊 2 欄格**，
+         * 「關閉」鈕單獨佔滿一整列置於最下方 —— 確保 800px 高的視窗
+         * 無需捲動即可完整露出「關閉」按鈕（舊實作為單欄直排，卡片過高）。
+         */
         const actions = root.querySelector("#settings-card-actions") || root;
+        const grid = root.querySelector("#settings-card-grid") || actions;
         if (!root.querySelector("#settings-a11y")) {
             const toggle = document.createElement("button");
             toggle.id = "settings-a11y";
@@ -2153,7 +2271,7 @@ function wire() {
                 a11yRoot.classList.remove("hidden");
                 preferencesPanel?.applyPreferences();
             });
-            actions.appendChild(toggle);
+            grid.appendChild(toggle);
 
             // Step 167：家長可隨時開啟安裝引導
             if (!root.querySelector("#settings-install")) {
@@ -2166,7 +2284,7 @@ function wire() {
                     root.classList.add("hidden");
                     showInstallGuide($("pwa-install-root"), locale);
                 });
-                actions.appendChild(installToggle);
+                grid.appendChild(installToggle);
             }
 
             // Step 133／134：家長可隨時開啟同意設定（撤回個別同意）
@@ -2181,7 +2299,7 @@ function wire() {
                     await openConsentSettings($("consent-gate-root"), locale);
                     root.classList.remove("hidden");
                 });
-                actions.appendChild(consentToggle);
+                grid.appendChild(consentToggle);
             }
 
             // V3：設定卡內的「回到地圖」——家長調整完設定可直接回到選關畫面
@@ -2197,16 +2315,19 @@ function wire() {
                     // 所有其他遮罩並重新渲染地圖內容。
                     showLevelMap();
                 });
-                actions.appendChild(mapToggle);
+                grid.appendChild(mapToggle);
             }
 
-            const close = document.createElement("button");
-            close.id = "settings-close";
-            close.className = "level-btn";
-            close.type = "button";
-            close.textContent = locale === "en-US" ? "Close" : "關閉";
-            close.addEventListener("click", () => root.classList.add("hidden"));
-            actions.appendChild(close);
+            // 「關閉」鈕置於格網之外，單獨佔滿一整列（置底）。
+            if (!root.querySelector("#settings-close")) {
+                const close = document.createElement("button");
+                close.id = "settings-close";
+                close.className = "level-btn settings-card__close";
+                close.type = "button";
+                close.textContent = locale === "en-US" ? "Close" : "關閉";
+                close.addEventListener("click", () => root.classList.add("hidden"));
+                actions.appendChild(close);
+            }
         }
     });
 

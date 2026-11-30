@@ -8,10 +8,10 @@
  * - 程序化可為每個場景產生風格相符、可無限循環、無授權風險的音樂。
  * - 生成的音樂以 AudioBuffer 形式直接在 Web Audio 中播放，不需外部檔案。
  *
- * 設計：
- * - 每個場景有專屬的和弦進行、節奏型、音色與環境層。
- * - 使用真實的音樂理論：五聲音階（兒歌常見）、I-V-vi-IV 等進行。
- * - 輸出為可循環的 AudioBuffer（以樂句長度對齊，取 loop 點）。
+ * B3：雙層自適應配樂
+ * - `"base"` 層：溫暖 Pad 鋪底 ＋ 琶音 ＋ 節奏 ＋ 環境微風（永遠播放）
+ * - `"melody"` 層：高八度鐘琴／豎琴主旋律（玩家連對時淡入疊加）
+ * - `"both"` 層：兩層混合（供離線渲染與測試使用）
  *
  * 技術說明：
  * - 採「預渲染」策略：啟動時一次性把每個場景的音樂算成 AudioBuffer，
@@ -299,14 +299,24 @@ function addDrums(left, right, sr, kind, bpm, bars, amp) {
 /**
  * 產生一個場景的完整音樂緩衝區。
  *
+ * B3：新增 `layer` 參數控制輸出的層別：
+ * - `"base"`（預設，向後相容）：Pad 鋪底 ＋ 琶音 ＋ 節奏 ＋ 環境
+ * - `"melody"`：高八度鐘琴／豎琴主旋律（不含 Pad，獨立淡入疊加）
+ * - `"both"`：兩層混合
+ *
  * @param {BaseAudioContext} ctx 音訊脈絡
  * @param {string} sceneId 場景 id
  * @param {number} [seconds] 目標長度（秒）
+ * @param {{ layer?: "base"|"melody"|"both" }} [opts] 層別選項
  * @returns {AudioBuffer | null}
  */
-export function renderSceneMusic(ctx, sceneId, seconds = 24) {
+export function renderSceneMusic(ctx, sceneId, seconds = 24, opts = {}) {
     const def = SCENE_MUSIC[sceneId];
     if (!def || !ctx) return null;
+
+    const layer = opts.layer || "base";
+    const wantBase = layer === "base" || layer === "both";
+    const wantMelody = layer === "melody" || layer === "both";
 
     const sr = ctx.sampleRate;
     const totalSamples = Math.floor(seconds * sr);
@@ -319,52 +329,59 @@ export function renderSceneMusic(ctx, sceneId, seconds = 24) {
     const barDur = beat * 4;
 
     // ── 和弦鋪底（pad）：每小節一個和弦，長音延續
-    def.chords.forEach((chord, ci) => {
-        const barStart = ci * barDur;
-        chord.forEach((degree, ni) => {
-            const midi = degreeToMidi(def.root, def.scale, degree);
-            const freq = midiToFreq(midi);
-            const pan = ni === 0 ? -0.35 : ni === 1 ? 0.35 : 0;
-            const dur = barDur * 1.05;
-            addTone(left, right, sr, barStart, dur, freq, def.pad, 0.09, pan, barDur * 0.25, barDur * 0.3);
+    if (wantBase) {
+        def.chords.forEach((chord, ci) => {
+            const barStart = ci * barDur;
+            chord.forEach((degree, ni) => {
+                const midi = degreeToMidi(def.root, def.scale, degree);
+                const freq = midiToFreq(midi);
+                const pan = ni === 0 ? -0.35 : ni === 1 ? 0.35 : 0;
+                const dur = barDur * 1.05;
+                addTone(left, right, sr, barStart, dur, freq, def.pad, 0.09, pan, barDur * 0.25, barDur * 0.3);
+            });
         });
-    });
 
-    // ── 琶音（arp）：每拍走音
-    const totalBeats = def.chords.length * 4;
-    for (let b = 0; b < totalBeats; b++) {
-        const t = b * beat;
-        const chord = def.chords[Math.floor(b / 4) % def.chords.length];
-        const note = chord[b % chord.length];
-        const midi = degreeToMidi(def.root, def.scale, note + 7);
-        const freq = midiToFreq(midi);
-        const pan = ((b % 4) - 1.5) * 0.28;
-        addTone(left, right, sr, t, beat * 0.85, freq, def.arp, 0.055, pan, 0.01, beat * 0.6);
+        // ── 琶音（arp）：每拍走音
+        const totalBeats = def.chords.length * 4;
+        for (let b = 0; b < totalBeats; b += 1) {
+            const t = b * beat;
+            const chord = def.chords[Math.floor(b / 4) % def.chords.length];
+            const note = chord[b % chord.length];
+            const midi = degreeToMidi(def.root, def.scale, note + 7);
+            const freq = midiToFreq(midi);
+            const pan = ((b % 4) - 1.5) * 0.28;
+            addTone(left, right, sr, t, beat * 0.85, freq, def.arp, 0.055, pan, 0.01, beat * 0.6);
+        }
+
+        // ── 鐘／鈴點綴
+        (def.bellPattern || []).forEach((beatPos) => {
+            const t = beatPos * beat;
+            const ci = Math.floor(beatPos / 4) % def.chords.length;
+            const chord = def.chords[ci];
+            const midi = degreeToMidi(def.root, def.scale, chord[0] + 12);
+            addTone(left, right, sr, t, beat * 1.6, midiToFreq(midi), def.bell, 0.05, 0.1, 0.005, beat * 1.4);
+        });
+
+        // ── 節奏
+        addDrums(left, right, sr, def.drums, def.tempo, def.chords.length, 0.1);
+
+        // ── 環境層
+        addAmbience(left, right, sr, def.ambience, def.ambience === "none" ? 0 : 0.035);
     }
 
-    // ── 鐘／鈴點綴
-    (def.bellPattern || []).forEach((beatPos) => {
-        const t = beatPos * beat;
-        const ci = Math.floor(beatPos / 4) % def.chords.length;
-        const chord = def.chords[ci];
-        const midi = degreeToMidi(def.root, def.scale, chord[0] + 12);
-        addTone(left, right, sr, t, beat * 1.6, midiToFreq(midi), def.bell, 0.05, 0.1, 0.005, beat * 1.4);
-    });
-
-    // ── 節奏
-    addDrums(left, right, sr, def.drums, def.tempo, def.chords.length, 0.1);
-
-    // ── 環境層
-    addAmbience(left, right, sr, def.ambience, def.ambience === "none" ? 0 : 0.035);
+    // ── B3：melody 層 —— 高八度鐘琴／豎琴主旋律
+    if (wantMelody) {
+        addMelodyLayer(left, right, sr, def, beat, barDur);
+    }
 
     // ── 立體聲展寬：右聲道加入延遲副本
     const delaySamples = Math.floor(sr * 0.018);
     const wide = new Float32Array(new ArrayBuffer(totalSamples * 4));
-    for (let i = 0; i < totalSamples; i++) wide[i] = left[i];
-    for (let i = delaySamples; i < totalSamples; i++) {
+    for (let i = 0; i < totalSamples; i += 1) wide[i] = left[i];
+    for (let i = delaySamples; i < totalSamples; i += 1) {
         wide[i] = left[i - delaySamples] * 0.72;
     }
-    for (let i = 0; i < totalSamples; i++) right[i] = right[i] * 0.5 + wide[i] * 0.5;
+    for (let i = 0; i < totalSamples; i += 1) right[i] = right[i] * 0.5 + wide[i] * 0.5;
 
     // ── 高頻柔化
     applyLowpass(left, sr, def.brightness);
@@ -376,7 +393,7 @@ export function renderSceneMusic(ctx, sceneId, seconds = 24) {
 
     // ── 淡入淡出，避免循環點爆音
     const fade = Math.floor(sr * 0.05);
-    for (let i = 0; i < fade; i++) {
+    for (let i = 0; i < fade; i += 1) {
         const g = i / fade;
         left[i] *= g;
         right[i] *= g;
@@ -386,6 +403,49 @@ export function renderSceneMusic(ctx, sceneId, seconds = 24) {
 
     writeStereo(buffer, left, right);
     return buffer;
+}
+
+/**
+ * B3：melody 層 —— 高八度鐘琴／豎琴主旋律。
+ *
+ * 設計：
+ * - 以和弦進行為骨架，每個和弦挑 1–2 個音組成上行／下行琶音型
+ * - 音高在和弦音基礎上高八度（+12）與高十二度（+19）交錯
+ * - 音色沿用 `bell`（鐘琴），attack 快、release 長，有豎琴般的餘韻
+ * - 節奏為「短—長—短—長」的四分音符型，符合兒歌擺動感
+ *
+ * @param {Float32Array} left
+ * @param {Float32Array} right
+ * @param {number} sr
+ * @param {any} def 場景音樂定義
+ * @param {number} beat 每拍秒數
+ * @param {number} barDur 每小節秒數
+ * @returns {void}
+ */
+function addMelodyLayer(left, right, sr, def, beat, barDur) {
+    const totalBeats = def.chords.length * 4;
+    for (let b = 0; b < totalBeats; b += 1) {
+        const t = b * beat;
+        const chord = def.chords[Math.floor(b / 4) % def.chords.length];
+        // 每小節的前 3 拍有旋律，第 4 拍留給節奏（呼吸）
+        if (b % 4 === 3) continue;
+
+        // 旋律走向：和弦音輪替 + 高八度跳躍
+        const degree = chord[(b % 3) % chord.length] + (b % 2 === 0 ? 7 : 12);
+        const midi = degreeToMidi(def.root, def.scale, degree);
+        const freq = midiToFreq(midi);
+        // 主旋律置中略偏右，與左側的 base Pad 形成空間感
+        const pan = 0.16 + ((b % 4) - 1.5) * 0.12;
+        const amp = b % 4 === 0 ? 0.075 : 0.055;
+        // 長音（release 跨過下一拍）製造豎琴餘韻
+        addTone(left, right, sr, t, beat * 1.35, freq, def.bell, amp, pan, 0.006, beat * 1.1);
+    }
+    // 每小節首拍補一個低八度的根音，讓旋律層有「落地感」
+    for (let ci = 0; ci < def.chords.length; ci += 1) {
+        const t = ci * barDur;
+        const midi = degreeToMidi(def.root, def.scale, def.chords[ci][0] + 7);
+        addTone(left, right, sr, t, barDur * 0.75, midiToFreq(midi), def.bell, 0.04, -0.1, 0.01, barDur * 0.5);
+    }
 }
 
 /**

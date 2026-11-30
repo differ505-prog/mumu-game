@@ -7,6 +7,9 @@
 import { checkDexUnlock, dexUnlockProgress, unlockConditionText, childVoice } from "../core/dex.js";
 import { itemLabel } from "../data/items.js";
 import { escapeHtml, safeText } from "../core/sanitize-html.js";
+import { playDinoRoar } from "../audio/sfx.js";
+import { playWalkCycle } from "./character-render.js";
+import { burst } from "./particles.js";
 
 /**
  * 單次渲染的最大節點數（Step 149：長列表分頁懶載入）。
@@ -124,20 +127,29 @@ export function renderDex(root, bundle, progress, locale, onClose) {
      * 分頁後每次重繪都會產生新的圖鑑節點，因此以**事件委派**掛在 root 上，
      * 確保翻頁後仍可操作（並保留鍵盤 Enter／Space 觸發）。
      *
-     * @param {(dinoId:string)=>void} cb
+     * C4：事件委派**必須在每次 renderDex 都綁定** ——
+     * 舊實作只在呼叫端取用 `onSelect()` 時才綁定，
+     * 而 `main.js` 從未呼叫它，導致圖鑑條目完全不可點（死 UI）。
+     * 現在直接於渲染流程內綁定，並讓 `onSelect(cb)` 僅作為
+     * 「額外選取回呼」的註冊入口。
+     *
+     * @param {(dinoId:string)=>void} [cb]
      */
     function onSelect(cb) {
-        dexSelect = cb;
+        if (cb) dexSelect = cb;
         if (root.dataset.dexBound === "1") return;
         root.dataset.dexBound = "1";
 
         root.addEventListener("click", (/** @type {MouseEvent} */ e) => {
             const target = /** @type {HTMLElement} */ (e.target);
             if (!target) return;
-            const entry = target.closest("[data-dino]");
+            const entry = /** @type {HTMLElement} */ (target.closest("[data-dino]"));
             if (!entry) return;
             const id = /** @type {HTMLElement} */ (entry).dataset.dino || "";
-            if (id) dexSelect?.(id);
+            if (!id) return;
+            // C4：已解鎖的恐龍 → 先玩互動玩具箱（吼聲＋步行＋粒子）
+            if (playToyBox(entry, id, bundle, progress)) return;
+            dexSelect?.(id);
         });
 
         root.addEventListener("keydown", (/** @type {KeyboardEvent} */ e) => {
@@ -145,11 +157,14 @@ export function renderDex(root, bundle, progress, locale, onClose) {
             const target = /** @type {HTMLElement} */ (e.target);
             if (!target) return;
             if (target.tagName === "BUTTON" || target.tagName === "INPUT") return;
-            const entry = target.closest("[data-dino]");
+            const entry = /** @type {HTMLElement} */ (target.closest("[data-dino]"));
             if (!entry) return;
             e.preventDefault();
             const id = /** @type {HTMLElement} */ (entry).dataset.dino || "";
-            if (id) dexSelect?.(id);
+            if (!id) return;
+            // C4：鍵盤操作同樣支援玩具箱互動
+            if (playToyBox(entry, id, bundle, progress)) return;
+            dexSelect?.(id);
         });
     }
 
@@ -213,11 +228,111 @@ export function renderDex(root, bundle, progress, locale, onClose) {
     };
     root.addEventListener("keydown", onKeydown);
 
+    // C4：圖鑑條目互動（玩具箱）必須在每次渲染後即可用
+    onSelect();
+
     return { onSelect };
 }
 
 /**
- * 取得圖鑑條目的解鎖狀態。 * @param {any} bundle
+ * 判斷是否為減少動效模式。
+ *
+ * 同時檢查作業系統偏好與應用程式內設定開關
+ * （`<html data-reduced-motion="on">`）。
+ *
+ * @returns {boolean}
+ */
+function prefersReducedMotion() {
+    if (typeof window === "undefined") return false;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return true;
+    return document.documentElement.dataset.reducedMotion === "on";
+}
+
+/**
+ * 圖鑑互動玩具箱 —— 點擊已解鎖的恐龍時播放互動演出。
+ *
+ * C4 規格：
+ * - 步行循環：4 幀 walk 圖依序切換（playWalkCycle）
+ * - 吼聲：播放恐龍吼叫（若音效庫有對應項目）
+ * - 星星爆發：粒子引擎在圖片上散出星星
+ * - 未解鎖的恐龍不觸發（回傳 false，由呼叫端走原本的 dexSelect）
+ *
+ * @param {HTMLElement} entry 圖鑑條目節點
+ * @param {string} dinoId 恐龍 ID
+ * @param {any} bundle
+ * @param {any} progress
+ * @returns {boolean} 是否已執行玩具箱互動
+ */
+function playToyBox(entry, dinoId, bundle, progress) {
+    if (!entry || !dinoId) return false;
+    const en = (localStorage.getItem("mumu.locale") || "zh-TW") === "en-US";
+    if (!checkDexUnlock(bundle, progress, dinoId)) return false;
+
+    const entryData = bundle?.dex?.find((d) => d.id === dinoId);
+    if (!entryData) return false;
+
+    const img = entry.querySelector(".dex-entry__art img");
+    if (!img) return false;
+    const mount = /** @type {HTMLElement} */ (entry.querySelector(".dex-entry__art"));
+
+    // 1) 步行循環（4 幀）
+    if (mount) playWalkCycle(mount, entryData);
+
+    // 2) 吼聲（依恐龍音色；音效不存在時自動忽略）
+    try {
+        playDinoRoar(String(entryData.roar || "mid"));
+    } catch {
+        // 音效不可用 → 略過
+    }
+
+    // 3) 星星爆發（減少動效模式下跳過粒子，改以文字氣泡提示）
+    const reduced = prefersReducedMotion();
+    if (!reduced) {
+        try {
+            burst(mount, { kind: "star", count: 14 });
+        } catch {
+            // 粒子引擎不可用 → 略過
+        }
+    }
+
+    // 4) 加入動效 class（動畫結束後移除，避免累積）
+    //    減少動效模式下改以安全 .textContent 顯示短暫視覺提示
+    if (reduced) {
+        showToyBubble(entry, en ? "Roar!" : "吼——！");
+    } else {
+        entry.classList.add("dex-entry--playing");
+        window.setTimeout(() => entry.classList.remove("dex-entry--playing"), 1400);
+    }
+
+    return true;
+}
+
+/**
+ * 以安全 `.textContent` 顯示短暫視覺提示氣泡（無障礙／減少動效模式用）。
+ *
+ * 嚴禁使用 `innerHTML`（內容型資料一律 escape）。
+ *
+ * @param {HTMLElement} entry 圖鑑條目節點
+ * @param {string} text 提示文字
+ * @returns {void}
+ */
+function showToyBubble(entry, text) {
+    if (!entry) return;
+    const existing = entry.querySelector(".dex-entry__bubble");
+    if (existing) existing.remove();
+
+    const bubble = document.createElement("span");
+    bubble.className = "dex-entry__bubble";
+    bubble.setAttribute("role", "status");
+    bubble.textContent = text;
+    entry.appendChild(bubble);
+
+    window.setTimeout(() => bubble.remove(), 1600);
+}
+
+/**
+ * 取得圖鑑條目的解鎖狀態。
+ * @param {any} bundle
  * @param {any} progress
  * @param {string} dinoId
  * @returns {{ unlocked:boolean, condition:string, progressPct:number }}

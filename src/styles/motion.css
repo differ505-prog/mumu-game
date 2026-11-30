@@ -380,6 +380,16 @@
     }
 }
 
+/* ---------- A3：觸壓回饋（Anime.js 降級路徑 / CSS fallback） ---------- */
+/*
+ * 正常情況由 motion.js 的 Anime.js spring 求解器驅動；
+ * 當動畫函式庫不可用時，退回本 CSS transition（overshoot 曲線）。
+ */
+.is-pressed {
+    transform: scale(0.94);
+    transition: transform 90ms ease-out;
+}
+
 /* ---------- 動畫套用類別（由 motion.js 掛載） ---------- */
 .anim-pop {
     animation: pop var(--t-settle) var(--e-spring);

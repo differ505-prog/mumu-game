@@ -12,6 +12,7 @@
  */
 
 import { burst } from "./particles.js";
+import { springBounce } from "./motion.js";
 
 /**
  * @typedef {"idle"|"listen"|"happy"|"step"|"hint"|"roar"|"walk"|"hatch"} CharacterMood
@@ -175,6 +176,9 @@ function playOnce(mount, className, durationMs) {
  */
 export function playRoar(mount) {
     playOnce(mount, "char--roar", 1200);
+    // A3：附加彈性物理放大回彈，讓吼叫更有衝擊力
+    const art = /** @type {HTMLElement} */ (mount.querySelector(".char__art"));
+    if (art) springBounce(art, { from: 0.86, to: 1, stiffness: 140, damping: 8, rotate: -3 });
 }
 
 /**
@@ -204,6 +208,110 @@ export function playHatch(mount) {
 }
 
 /**
+ * 播放步行循環（4 幀）。
+ *
+ * C4：圖鑑互動玩具箱 —— 點擊已解鎖的恐龍時，依序切換
+ * `assets/characters/<id>-walk-1..4.svg` 四張圖片，
+ * 結束後自動還原待機圖。
+ *
+ * 規範：
+ * - **禁止無窮 `setInterval`** —— 使用可取消的 `setTimeout` 鏈
+ * - `prefersReducedMotion()` 為 true 時，僅切換靜態 `happy` 狀態
+ * - 同一個 mount 同時只允許一個循環（新的會取消舊的）
+ *
+ * @param {HTMLElement} mount 角色掛載點
+ * @param {any} character 角色資料（需含 art.file 與 id）
+ * @param {number} [durationMs] 整輪長度
+ * @returns {void}
+ */
+export function playWalkCycle(mount, character, durationMs = 1200) {
+    if (!mount || !character) return;
+
+    // 取消先前未完成的循環（避免動畫打架）
+    cancelWalkCycle(mount);
+
+    // 掛載點可能是 `.char__art`（遊戲角色）或直接含 `<img>` 的容器（圖鑑條目）
+    const art = /** @type {HTMLImageElement} */ (
+        mount.querySelector(".char__art") || mount.querySelector("img") || mount
+    );
+    if (!art || !art.setAttribute) return;
+
+    const id = String(character.id || "");
+    const base = String(character.art?.file || "");
+    if (!id || !base) return;
+
+    // 由 art.file 推導 walk-1..4 的路徑
+    // 例：assets/characters/dino-allosaurus.svg → dino-allosaurus-walk-1.svg
+    const dir = base.slice(0, base.lastIndexOf("/") + 1);
+    const stem = base.slice(base.lastIndexOf("/") + 1).replace(/\.svg$/, "");
+    const walkFiles = [1, 2, 3, 4].map((n) => `${dir}${stem}-walk-${n}.svg`);
+
+    if (prefersReducedMotion()) {
+        // 靜態降級：只切換為 happy 狀態
+        playOnce(mount, "char--complete", 700);
+        return;
+    }
+
+    const frameMs = Math.max(60, Math.floor(durationMs / walkFiles.length));
+    /** @type {number} */
+    let timer = 0;
+    /** @type {number} */
+    let frame = 0;
+    const originalSrc = art.getAttribute("src") || "";
+
+    /**
+     * 切換到下一幀。
+     * @returns {void}
+     */
+    const step = () => {
+        if (frame >= walkFiles.length) {
+            // 結束：還原待機圖
+            art.setAttribute("src", originalSrc);
+            walkTimers.delete(mount);
+            return;
+        }
+        art.setAttribute("src", walkFiles[frame]);
+        frame += 1;
+        timer = window.setTimeout(step, frameMs);
+    };
+
+    walkTimers.set(mount, timer);
+    // 立即切換第一幀
+    art.setAttribute("src", walkFiles[0]);
+    frame = 1;
+    timer = window.setTimeout(step, frameMs);
+}
+
+/**
+ * 各角色的步行循環計時器（用於取消未完成的循環）。
+ * @type {WeakMap<HTMLElement, number>}
+ */
+const walkTimers = new WeakMap();
+
+/**
+ * 取消指定角色的步行循環（若正在進行）。
+ * @param {HTMLElement} mount
+ * @returns {void}
+ */
+export function cancelWalkCycle(mount) {
+    if (!mount) return;
+    const timer = walkTimers.get(mount);
+    if (timer !== undefined) {
+        window.clearTimeout(timer);
+        walkTimers.delete(mount);
+        const art = /** @type {HTMLImageElement} */ (
+            mount.querySelector(".char__art") || mount.querySelector("img") || mount
+        );
+        const src = art?.getAttribute?.("src") || "";
+        // 若仍在 walk 幀上，還原成待機圖
+        if (/-walk-\d+\.svg$/.test(src) && art) {
+            const base = src.replace(/-walk-\d+\.svg$/, ".svg");
+            art.setAttribute("src", base);
+        }
+    }
+}
+
+/**
  * 圖鑑解鎖回饋：短促跳躍＋星星散落。
  *
  * reduced-motion 下只做靜態狀態變化（短暫高亮），不跳躍。
@@ -219,6 +327,12 @@ export function playUnlock(mount, particleLayer) {
     }
 
     playOnce(mount, "char--unlock", 900);
+
+    // A3：彈性物理跳躍（spring overshoot → 回彈收斂）
+    const art = /** @type {HTMLElement} */ (mount.querySelector(".char__art"));
+    if (art) {
+        springBounce(art, { from: 0.7, to: 1, stiffness: 150, damping: 9 });
+    }
 
     const layer = particleLayer || mount.closest("#snow-container") || mount.parentElement;
     if (!layer) return;
@@ -246,6 +360,9 @@ export function playComplete(mount) {
         return;
     }
     playOnce(mount, "char--complete", 1000);
+    // A3：彈性物理彈跳
+    const art = /** @type {HTMLElement} */ (mount.querySelector(".char__art"));
+    if (art) springBounce(art, { from: 0.82, to: 1, stiffness: 130, damping: 10 });
 }
 
 /**

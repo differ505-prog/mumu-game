@@ -3,7 +3,12 @@
  *
  * 層位移係數：sky 0.05／ridge 0.12／midground 0.22／character 0.35／foreground 0.55。
  * 層深越大，位移越大（近景跟手）。
+ *
+ * A2：sky / ridge / midground 三層會注入純向量 SVG 裝飾
+ * （遠山稜線、針葉樹林、冰晶），零點陣圖、離線體積近乎為零。
  */
+
+import { buildSceneLayerVector } from "./scene-vectors.js";
 
 /**
  * @typedef {"sky"|"ridge"|"midground"|"character"|"foreground"} SceneLayer
@@ -53,6 +58,12 @@ export function buildScene(sceneRoot) {
 }
 
 /**
+ * 純向量裝飾層可注入的層名。
+ * @type {Record<string, boolean>}
+ */
+const VECTOR_LAYERS = { sky: true, ridge: true, midground: true };
+
+/**
  * 場景色票（可由 content/scenes.json 注入）。
  * @type {any}
  */
@@ -91,6 +102,35 @@ export function applyTheme(sceneRoot, theme) {
     sceneRoot.style.setProperty("--scene-ridge", p.ridge || p.sky);
     sceneRoot.style.setProperty("--scene-midground", p.midground || p.sky);
     sceneRoot.style.setProperty("--scene-foreground", p.foreground || p.sky);
+    injectVectorLayers(sceneRoot, theme, p);
+}
+
+/**
+ * 為 sky / ridge / midground 層注入純向量 SVG 裝飾。
+ *
+ * A2：每次切換場景都會重繪，確保色彩與當前 palette 完全一致。
+ *
+ * @param {HTMLElement} sceneRoot
+ * @param {string} theme
+ * @param {any} p 色票
+ */
+function injectVectorLayers(sceneRoot, theme, p) {
+    if (!sceneRoot.isConnected && !sceneRoot.parentElement) return;
+    const weather = scenePalettes?.[theme]?.weather || "snow";
+    sceneRoot.querySelectorAll(".scene__layer").forEach((/** @type {HTMLElement} */ layer) => {
+        const name = /** @type {"sky"|"ridge"|"midground"} */ (layer.dataset.layer || "");
+        layer.querySelectorAll(".scene-vectors").forEach((old) => old.remove());
+        if (!VECTOR_LAYERS[name]) return;
+        const svg = buildSceneLayerVector({
+            layer: name,
+            palette: { ...p, weather },
+            sceneId: theme,
+            width: 1600,
+            height: 600
+        });
+        if (!svg) return;
+        layer.insertAdjacentHTML("afterbegin", svg);
+    });
 }
 
 /**

@@ -2,13 +2,13 @@
  * 離線優先 Service Worker。
  *
  * - install：逐一快取 PRECACHE（單檔失敗不致整批失敗）
- * - activate：清除非 mumu-v5 快取
+ * - activate：清除非 mumu-v6 快取
  * - fetch：導覽請求 network-first（失敗回退 ./index.html）；
  *   樣式／腳本（.css／.js）network-first（失敗回退快取）；
  *   其餘資源 cache-first 並背景更新
  */
 
-const CACHE_NAME = "mumu-v5";
+const CACHE_NAME = "mumu-v6";
 
 /** 預快取清單（Step 129：與磁碟實際檔案完全一致）。 */
 const PRECACHE = [
@@ -211,6 +211,7 @@ const PRECACHE = [
     "./content/sfx-map.json",
     "./content/store-listing.zh-TW.json",
     "./content/story-arcs.json",
+    "./content/story-interactive.json",
     "./content/telemetry.json",
     "./content/timeline.json",
     "./src/js/assessment/runner.js",
@@ -242,6 +243,7 @@ const PRECACHE = [
     "./src/js/data/levels.js",
     "./src/js/data/load-content.js",
     "./src/js/data/story.js",
+    "./src/js/data/story-ink.js",
     "./src/js/main.js",
     "./src/js/ui/a11y.js",
     "./src/js/ui/assessment-ui.js",
@@ -273,6 +275,11 @@ const PRECACHE = [
     "./src/styles/motion.css",
     "./src/styles/responsive.css",
     "./src/styles/tokens.css",
+    "./src/js/ui/scene-vectors.js",
+    "./src/vendor/anime.esm.min.js",
+    "./src/vendor/ink.mjs",
+    "./src/vendor/zzfx.js",
+    "./content/voice-clips.json",
 ];
 
 /**

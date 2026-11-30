@@ -1,0 +1,12 @@
+{
+  "_meta": {
+    "note": "預錄語音索引（離線 .m4a）。鍵為 clipId，值為相對於 assets/audio/voice/ 的檔名。",
+    "generatedBy": "tools/gen-voice-clips.mjs",
+    "engine": "rhasspy/piper",
+    "format": "m4a",
+    "sampleRate": 96000,
+    "channels": 1,
+    "maxTotalBytes": 1572864
+  },
+  "clips": {}
+}

@@ -342,10 +342,94 @@ body {
     opacity: 0.38;
 }
 
+/* ---------- A2：純向量場景裝飾層 ---------- */
+/*
+ * sky / ridge / midground 三層會被 scene-vectors.js 注入程序化 SVG
+ * （極光呼吸光暈、遠山稜線、針葉樹林、冰晶）。
+ * 100% 向量 → 離線體積近乎為零、任何螢幕皆銳利、可依 palette 即時著色。
+ */
+.scene-vectors {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+}
+
+.scene-vectors--sky {
+    opacity: 0.9;
+}
+
+/* 遠山稜線壓在 clip-path 山體之上，增加層次與細節 */
+.scene-vectors--ridge {
+    opacity: 0.55;
+}
+
+/* 樹林層位於中景上方，底部與地面融合 */
+.scene-vectors--forest {
+    opacity: 0.7;
+}
+
+/* 冰晶層：微幅漂浮 */
+.scene-vectors--crystal {
+    opacity: 0.6;
+}
+
+/*
+ * A2：極光呼吸動畫（8s 循環，位移 + 縮放 + 透明度）。
+ * prefers-reduced-motion 會在下方關閉動態。
+ */
+@keyframes scene-aurora-breathe {
+    0%,
+    100% {
+        opacity: 0.16;
+        transform: scale(1) translateY(0);
+    }
+    50% {
+        opacity: 0.34;
+        transform: scale(1.06) translateY(-1.2%);
+    }
+}
+
+.scene-vec__aurora-glow {
+    transform-origin: 50% 50%;
+    transform-box: fill-box;
+    animation: scene-aurora-breathe 8s ease-in-out infinite;
+}
+
+.scene-vec__aurora-glow:nth-child(2) {
+    animation-duration: 11s;
+    animation-delay: -3s;
+}
+
+/* 冰晶微幅漂浮，增強「活著的場景」感受 */
+@keyframes scene-crystal-float {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-8px);
+    }
+}
+
+.scene-vectors--crystal .scene-vec--crystal polygon {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+    animation: scene-crystal-float 6s ease-in-out infinite;
+}
+
 /* 尊重減少動態偏好：層面仍可見，只是不做位移 */
 @media (prefers-reduced-motion: reduce) {
     .scene__layer {
         transform: none !important;
+    }
+
+    .scene-vec__aurora-glow,
+    .scene-vectors--crystal .scene-vec--crystal polygon {
+        animation: none !important;
+        opacity: 0.22;
     }
 }
 
@@ -401,9 +485,14 @@ body {
     border-radius: var(--r-full);
 }
 
+/*
+ * P1：粒子層貼齊畫面四邊，但**底部保留 8px 安全邊**並裁切溢出 ——
+ * 否則 canvas 底緣會露出 2px 的雪點殘留（畫面底部出現一排白點）。
+ */
 #snow-container {
     position: absolute;
-    inset: 0;
+    inset: 0 0 8px 0;
+    overflow: hidden;
     pointer-events: none;
     z-index: 1;
 }

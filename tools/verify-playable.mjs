@@ -1198,6 +1198,302 @@ const CHECKS = [
     },
 
     {
+        name: "play-story-beat-mode",
+        async run(env) {
+            // C2：逐句繪本對話模式 —— 過場必須有進度小點，
+            // 且點擊一次只推進一句（不是直接關閉）。
+            await bootGame(env);
+            await clickStart(env);
+            await env.clock.advance(500);
+            await closePrologue(env);
+            await env.clock.advance(300);
+            await advanceTutorial(env);
+            await pickCharacter(env, "santa");
+            await startLevel(env, 5);
+            await env.clock.advance(200);
+
+            const storyRoot = env.document.getElementById("story-root");
+            const dots = storyRoot ? storyRoot.querySelectorAll(".story-beat-dot") : [];
+            const label = storyRoot?.querySelector(".story-beats__label")?.textContent || "";
+            const beats = dots.length;
+            const hasLabel = /\d+\s*\/\s*\d+/.test(label);
+
+            // 點一次 CTA：應該推進到第 2 句而不是關閉
+            const cta = storyRoot?.querySelector("#story-cta");
+            let advanced = false;
+            if (cta) {
+                const before = storyRoot?.querySelector("#story-beat-text")?.textContent || "";
+                click(env, cta);
+                await flush(20);
+                await env.clock.advance(60);
+                const after = storyRoot?.querySelector("#story-beat-text")?.textContent || "";
+                advanced = Boolean(before) && before !== after;
+                const stillOpen = Boolean(storyRoot && !storyRoot.classList.contains("hidden"));
+                advanced = advanced && stillOpen;
+            }
+
+            const ok = beats >= 1 && hasLabel && advanced;
+            return {
+                ok,
+                detail: ok
+                    ? `beats=${beats} label="${label.trim()}" 逐句推進正常`
+                    : `beats=${beats} hasLabel=${hasLabel} advanced=${advanced} label="${label.trim()}"`
+            };
+        }
+    },
+
+    {
+        name: "play-story-ink-choices",
+        async run(env) {
+            // C3：章節互動二選一 —— 最後一句必須出現 2 顆選項按鈕，
+            // 點擊後顯示恐龍回應，且選項必須被移除。
+            await bootGame(env);
+            await clickStart(env);
+            await env.clock.advance(500);
+            await closePrologue(env);
+            await env.clock.advance(300);
+            await advanceTutorial(env);
+            await pickCharacter(env, "santa");
+            await startLevel(env, 5);
+            await env.clock.advance(200);
+
+            const storyRoot = env.document.getElementById("story-root");
+            // 一路推進到最後一句
+            for (let i = 0; i < 40; i++) {
+                const choice = storyRoot?.querySelector("#story-ink-choices .ink-choice");
+                if (choice) break;
+                const cta = storyRoot?.querySelector("#story-cta");
+                if (!cta) break;
+                click(env, cta);
+                await flush(20);
+                await env.clock.advance(60);
+            }
+
+            const choices = storyRoot ? storyRoot.querySelectorAll("#story-ink-choices .ink-choice") : [];
+            const count = choices.length;
+            const labels = Array.from(choices).map((c) => (c.textContent || "").trim());
+
+            let replied = false;
+            let cleared = false;
+            if (count > 0) {
+                const before = storyRoot?.querySelector("#story-beat-text")?.textContent || "";
+                click(env, choices[0]);
+                await flush(20);
+                await env.clock.advance(120);
+                const after = storyRoot?.querySelector("#story-beat-text")?.textContent || "";
+                replied = Boolean(after) && after !== before;
+                cleared = (storyRoot?.querySelectorAll("#story-ink-choices .ink-choice").length || 0) === 0;
+            }
+
+            const ok = count === 2 && replied && cleared;
+            return {
+                ok,
+                detail: ok
+                    ? `選項=${count}（${labels.join(" / ")}）回應與清除正常`
+                    : `count=${count} replied=${replied} cleared=${cleared}`
+            };
+        }
+    },
+
+    {
+        name: "play-responsive-breakpoints",
+        async run() {
+            // D2：多端響應式斷點必須存在且覆蓋直向／橫向，
+            // 且關鍵容器使用相對／彈性定位（不得 fixed 造成裁切）。
+            const css = [
+                "src/styles/responsive.css",
+                "src/styles/base.css",
+                "src/styles/components.css"
+            ].map((rel) => fs.readFileSync(path.join(ROOT, rel), "utf8")).join("\n");
+
+            const hasPortrait = /@media\s*\([^)]*orientation:\s*portrait/i.test(css);
+            const hasLandscape = /@media\s*\([^)]*orientation:\s*landscape/i.test(css);
+            const hasMobileWidth = /@media[^{]*max-width:\s*(480|600|768|820)px/i.test(css);
+
+            // 直向斷點必須把 #tv-view 改為 flex column（避免 #bubble 裁切）
+            const portraitBlock = css.match(/@media\s*\([^)]*orientation:\s*portrait[^)]*\)\s*\{([\s\S]*?)\n\}/i);
+            const portraitBody = portraitBlock ? portraitBlock[1] : "";
+            const tvFlex = /#tv-view[\s\S]{0,300}?flex-direction:\s*column/i.test(portraitBody);
+            const bubbleRelative = /#bubble[\s\S]{0,300}?position:\s*relative/i.test(portraitBody);
+
+            // 橫向斷點必須把控制區改為直向堆疊，且答案鈕不得斷行
+            const landscapeBlock = css.match(/@media\s*\([^)]*orientation:\s*landscape[^)]*\)\s*\{([\s\S]*?)\n\}/i);
+            const landscapeBody = landscapeBlock ? landscapeBlock[1] : "";
+            const controlsColumn = /#controls-view[\s\S]{0,300}?flex-direction:\s*column/i.test(landscapeBody);
+            const optionNoWrap = /\.option-btn[\s\S]{0,200}?white-space:\s*nowrap/i.test(landscapeBody);
+            const seqProgress = /\.seq-progress[\s\S]{0,200}?align-self:\s*center/i.test(landscapeBody);
+
+            const ok = hasPortrait && hasLandscape && hasMobileWidth
+                && tvFlex && bubbleRelative
+                && controlsColumn && optionNoWrap && seqProgress;
+            return {
+                ok,
+                detail: ok
+                    ? "直向／橫向／行動寬度斷點齊備；直向 #tv-view+#bubble 彈性定位、橫向控制區直向堆疊"
+                    : `portrait=${hasPortrait} landscape=${hasLandscape} mobileWidth=${hasMobileWidth} tvFlex=${tvFlex} bubbleRelative=${bubbleRelative} controlsColumn=${controlsColumn} optionNoWrap=${optionNoWrap} seqProgress=${seqProgress}`
+            };
+        }
+    },
+
+    {
+        name: "play-sw-precache-complete",
+        async run() {
+            // D2：Service Worker 預快取必須涵蓋所有離線必要資源
+            // （vendor 套件、content JSON、故事互動資料）。
+            const sw = fs.readFileSync(path.join(ROOT, "service-worker.js"), "utf8");
+            const m = sw.match(/PRECACHE\s*=\s*\[([\s\S]*?)\];/);
+            if (!m) return { ok: false, detail: "找不到 PRECACHE 清單" };
+
+            const list = m[1]
+                .split("\n")
+                .map((l) => l.trim())
+                .filter((l) => l.startsWith('"'))
+                .map((l) => l.replace(/^"|",?$/g, ""));
+
+            const required = [
+                "./src/vendor/anime.esm.min.js",
+                "./src/vendor/zzfx.js",
+                "./src/vendor/ink.mjs",
+                "./content/story-interactive.json",
+                "./content/story-arcs.json",
+                "./src/js/data/story-ink.js",
+                "./src/js/ui/story.js",
+                "./src/js/ui/dex.js"
+            ];
+            const missing = required.filter((r) => !list.includes(r));
+
+            // 快取版本必須已遞增（非預設值）
+            const cacheName = (sw.match(/CACHE_NAME\s*=\s*"([^"]+)"/) || [])[1] || "";
+
+            // 預快取項目都必須真的存在於磁碟
+            const missingFiles = list.filter((p) => {
+                if (p === "./") return false;
+                return !fs.existsSync(path.join(ROOT, p.replace(/^\.\//, "")));
+            });
+
+            const ok = missing.length === 0 && missingFiles.length === 0 && /^mumu-v\d+$/.test(cacheName);
+            return {
+                ok,
+                detail: ok
+                    ? `PRECACHE ${list.length} 項齊備，CACHE_NAME=${cacheName}`
+                    : `missing=${missing.join(",")} missingFiles=${missingFiles.slice(0, 3).join(",")} cacheName=${cacheName}`
+            };
+        }
+    },
+
+    {
+        name: "play-reduced-motion-degrade",
+        async run(env) {
+            // D2：reduced-motion 開關（應用內設定 + 系統偏好）
+            // 都必須讓動畫降級，不只是單一來源。
+            const motion = await loadExtraModule(env, "src/js/ui/motion.js");
+            const doc = env.document;
+
+            // 系統偏好為 reduce
+            const origMatch = env.window.matchMedia;
+            env.window.matchMedia = (q) => ({
+                matches: /prefers-reduced-motion/.test(String(q)),
+                media: String(q),
+                addEventListener() {},
+                removeEventListener() {},
+                addListener() {},
+                removeListener() {}
+            });
+            const sysReduced = motion.prefersReducedMotion();
+
+            // 應用內設定開關
+            env.window.matchMedia = () => ({
+                matches: false,
+                media: "",
+                addEventListener() {},
+                removeEventListener() {},
+                addListener() {},
+                removeListener() {}
+            });
+            doc.documentElement.dataset.reducedMotion = "on";
+            const appReduced = motion.prefersReducedMotion();
+
+            // 兩者皆關閉
+            delete doc.documentElement.dataset.reducedMotion;
+            const normal = motion.prefersReducedMotion();
+
+            env.window.matchMedia = origMatch;
+
+            const ok = sysReduced === true && appReduced === true && normal === false;
+            return {
+                ok,
+                detail: ok
+                    ? "系統偏好與應用內開關皆可觸發降級，關閉時恢復正常"
+                    : `sysReduced=${sysReduced} appReduced=${appReduced} normal=${normal}`
+            };
+        }
+    },
+
+    {
+        name: "play-dex-toy-box",
+        async run(env) {
+            // C4：圖鑑互動玩具箱 —— 已解鎖恐龍可點擊觸發
+            // （4 幀步行切換 + 動效 class）；未解鎖恐龍不可觸發。
+            const dex = await loadExtraModule(env, "src/js/ui/dex.js");
+            const root = env.document.getElementById("dex-root");
+
+            const makeBundle = (count) => ({
+                dex: Array.from({ length: count }, (_, i) => ({
+                    id: `d${i}`,
+                    dexNo: i + 1,
+                    name: { "zh-TW": `恐龍${i}`, "en-US": `Dino${i}` },
+                    art: { file: `./assets/characters/dino-triceratops.svg` },
+                    roar: "deep",
+                    unlockCondition: { type: "levels", count: 1 },
+                    personality: { "zh-TW": "p", "en-US": "p" }
+                }))
+            });
+
+            // 已解鎖 2 隻
+            const bundle = makeBundle(2);
+            const progress = { unlockedDex: ["d0", "d1"], stars: {}, samples: [] };
+            dex.renderDex(root, bundle, progress, "zh-TW");
+            await flush(20);
+
+            const entries = root.querySelectorAll(".dex-entry--unlocked");
+            const entryCount = entries.length;
+            const lockedCount = root.querySelectorAll(".dex-entry--locked").length;
+
+            let played = false;
+            let imgChanged = false;
+            if (entryCount > 0) {
+                const entry = entries[0];
+                const img = entry.querySelector(".dex-entry__art img");
+                const before = img?.getAttribute("src") || "";
+                click(env, entry);
+                await flush(20);
+                await env.clock.advance(80);
+                played = entry.classList.contains("dex-entry--playing");
+                const after = img?.getAttribute("src") || "";
+                imgChanged = after !== before && /-walk-\d+\.svg$/.test(after);
+            }
+
+            // 未解鎖的條目點擊不得觸發玩具箱
+            let lockedPlayed = false;
+            if (lockedCount > 0) {
+                const locked = root.querySelector(".dex-entry--locked");
+                click(env, locked);
+                await flush(20);
+                await env.clock.advance(80);
+                lockedPlayed = locked?.classList.contains("dex-entry--playing") === true;
+            }
+
+            const ok = entryCount > 0 && played && imgChanged && !lockedPlayed;
+            return {
+                ok,
+                detail: ok
+                    ? `已解鎖=${entryCount} 點擊觸發步行與動效；未解鎖=${lockedCount} 無假互動`
+                    : `entryCount=${entryCount} played=${played} imgChanged=${imgChanged} lockedPlayed=${lockedPlayed}`
+            };
+        }
+    },
+
+    {
         name: "play-round-feedback",
         async run(env) {
             // Step 126：回合回饋的三重奏

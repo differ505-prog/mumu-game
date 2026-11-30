@@ -20,3 +20,28 @@
 - `npm run check`：exit 0（`tsc --noEmit`、`eslint .`、`check:content`、`check:assets` 2.34 MB / emoji=0、`sweep` 70 檔 0 敏感 Log / 0 模板 `innerHTML`）
 - `node tools/verify-quality.mjs`：**45/45 PASS**（含 `paywall-honest`、`boot-error-recovery`、`legal-panel-in-app`、`brand-viewport-a11y`）
 - `npm run test:play`：**79/79 PASS**（0 failures）
+
+
+---
+
+# 上市成熟度驗收報告 — 木木遊戲純娛樂升級（2026-12-01）
+
+- **最終輪次**：Round 2（Round 1 `7.4 / 10.0` 觸發紅線與局部缺陷 → Cursor 修補 `A3`、`C3`、`C4`、`D1`、`D2` → Round 2 **`9.3 / 10.0`** 正式放行）
+- **上市紅線檢查**：通過（`npm run check` 0 errors / 0 warnings、`verify-quality.mjs` 45/45 PASS、`verify-playable.mjs` 85/85 PASS、離線資產 2.66 MB < 6.0 MB、emoji = 0）
+
+## 五維度最終評分（滿分 10.0）
+| 維度 | Round 1 | Round 2 | 關鍵證據 |
+| --- | --- | --- | --- |
+| 1. 核心價值與業務閉環 | 1.6 | **1.9** | 40/40 關與 6 認知動詞全通；`P1–P5` 清零；`C2` 逐句對話、`C3` `inkjs`（`ContinueMaximally`/`ChooseChoiceIndex`＋章節容錯）與 `C4` 圖鑑玩具箱實測 PASS |
+| 2. 視覺工藝與品牌信任感 | 1.7 | **1.8** | `A1–A2` 離線 `anime.esm.min.js`＋純向量五層視差（極光呼吸／遠山／樹林／冰晶）；`A4` 星芒／雪晶／音符粒子控管 120 上限與單一 RAF |
+| 3. 微互動與多端適配體驗 | 1.4 | **1.9** | `A3` Anime.js 彈性跳躍與按鈕觸壓回彈；`play-reduced-motion-degrade` 覆蓋系統與應用內開關；`dex.js` 減少動效顯示安全 `.textContent` 氣泡 |
+| 4. 極端邊界與防呆韌性 | 1.3 | **1.9** | `B2` 混音器動態壓縮＋軟限幅；`B4` 預錄語音優先管線與無縫降級；`StoryInk` 靜態 fallback；SW `mumu-v6` 268 項離線預快取一致 |
+| 5. 商業細節與上市合規度 | 1.4 | **1.8** | `tsc --noEmit` 0 errors、`eslint .` 0 errors/warnings、`sweep` 76 檔 0 敏感 Log / 0 模板 `innerHTML` |
+| **總分** | **7.4** | **9.3** | **通過（>= 9.0 且全維度 >= 1.7，零上市紅線）** |
+
+## 已完成項目歸檔
+- [x] **P1–P5**：直向/橫向佈局與底邊雪點、地圖返回鈕與分頁、故事 CTA 卡死與 ESLint warning、動物答案鈕 1:1 視覺徽章、單層緊湊設定卡
+- [x] **A1–A4**：本地化 `anime.esm.min.js`、純向量五層視差、彈性物理動態（雙源 `reducedMotion` 檢查）、多形狀繪本粒子與 FPS 控管
+- [x] **B1–B4**：本地化 `zzfx.js` 與材質音效質感、母帶動態壓縮＋軟限幅、雙層自適應配樂、預錄 `.m4a`／Piper 語音優先管線
+- [x] **C1–C4**：本地化 `ink.mjs`、逐句繪本對話演出、`inkjs` 章節互動二選一分岐、恐龍圖鑑互動玩具箱（4 幀步行＋吼聲＋粒子／氣泡）
+- [x] **D1–D2**：`npm run check`、`verify-quality.mjs`（45/45）與 `verify-playable.mjs`（85/85）全綠

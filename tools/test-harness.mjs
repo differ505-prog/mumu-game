@@ -238,6 +238,9 @@ function createAudioContextStub(nowSeconds) {
                 reduction: 0
             });
         }
+        createWaveShaper() {
+            return audioNode({ curve: null, oversample: "none" });
+        }
         createDelay() {
             return audioNode({ delayTime: audioParam(0) });
         }
@@ -1084,14 +1087,26 @@ export async function submitConsent(env) {
  * @returns {Promise<boolean>}
  */
 export async function closeChapterScene(env) {
-    const root = env.document.getElementById("story-root");
-    if (!root || root.classList.contains("hidden")) return false;
+  const root = env.document.getElementById("story-root");
+  if (!root || root.classList.contains("hidden")) return false;
+  // C2：過場改為「逐句繪本對話模式」，需一路點到最後一句才會關閉。
+  // C3：最後一句會出現互動二選一，必須先做選擇才會觸發關閉。
+  for (let i = 0; i < 40; i++) {
+    if (root.classList.contains("hidden")) return true;
+    const choice = root.querySelector("#story-ink-choices .ink-choice");
+    if (choice) {
+      clickElement(env, choice);
+      await flush(20);
+      await env.clock.advance(60);
+      continue;
+    }
     const cta = root.querySelector("#story-cta");
     if (!cta) return false;
     clickElement(env, cta);
     await flush(20);
-    await env.clock.advance(200);
-    return root.classList.contains("hidden");
+    await env.clock.advance(60);
+  }
+  return root.classList.contains("hidden");
 }
 
 /**

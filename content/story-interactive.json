@@ -1,0 +1,495 @@
+{
+  "_meta": {
+    "note": "章節互動結尾（inkjs 編譯後的 JSON）。鍵為 chapter 編號。",
+    "compiler": "inkjs-compiler",
+    "variable": "unlocked_count"
+  },
+  "chapters": [
+    {
+      "chapter": 1,
+      "ink": {
+        "inkVersion": 21,
+        "root": [
+          [
+            {
+              "->": "chapter1"
+            },
+            [
+              "done",
+              {
+                "#n": "g-0"
+              }
+            ],
+            null
+          ],
+          "done",
+          {
+            "chapter1": [
+              [
+                "^木木在雪地裡遇到一隻小恐龍。",
+                "\n",
+                "ev",
+                "str",
+                "^摸摸三角龍的角",
+                "/str",
+                "/ev",
+                {
+                  "*": ".^.c-0",
+                  "flg": 4
+                },
+                "ev",
+                "str",
+                "^聽暴龍吼一聲",
+                "/str",
+                "/ev",
+                {
+                  "*": ".^.c-1",
+                  "flg": 4
+                },
+                {
+                  "c-0": [
+                    "^ 三角龍開心地蹭了蹭你的手。",
+                    "\n",
+                    {
+                      "->": "done"
+                    },
+                    null
+                  ],
+                  "c-1": [
+                    "^ 暴龍低下頭，發出溫柔的低吼。",
+                    "\n",
+                    {
+                      "->": "done"
+                    },
+                    null
+                  ]
+                }
+              ],
+              null
+            ],
+            "done": [
+              "done",
+              null
+            ],
+            "global decl": [
+              "ev",
+              0,
+              {
+                "VAR=": "unlocked_count"
+              },
+              "/ev",
+              "end",
+              null
+            ]
+          }
+        ],
+        "listDefs": {}
+      }
+    },
+    {
+      "chapter": 2,
+      "ink": {
+        "inkVersion": 21,
+        "root": [
+          [
+            {
+              "->": "chapter2"
+            },
+            [
+              "done",
+              {
+                "#n": "g-0"
+              }
+            ],
+            null
+          ],
+          "done",
+          {
+            "chapter2": [
+              [
+                "^恐龍谷的風很輕，樹林在唱歌。",
+                "\n",
+                "ev",
+                "str",
+                "^跟著腕龍走",
+                "/str",
+                "/ev",
+                {
+                  "*": ".^.c-0",
+                  "flg": 4
+                },
+                "ev",
+                "str",
+                "^和迅猛龍比賽跑",
+                "/str",
+                "/ev",
+                {
+                  "*": ".^.c-1",
+                  "flg": 4
+                },
+                {
+                  "c-0": [
+                    "^ 腕龍帶著你走過長長的脖子。",
+                    "\n",
+                    {
+                      "->": "done"
+                    },
+                    null
+                  ],
+                  "c-1": [
+                    "^ 迅猛龍跑得又快又穩。",
+                    "\n",
+                    {
+                      "->": "done"
+                    },
+                    null
+                  ]
+                }
+              ],
+              null
+            ],
+            "done": [
+              "done",
+              null
+            ],
+            "global decl": [
+              "ev",
+              0,
+              {
+                "VAR=": "unlocked_count"
+              },
+              "/ev",
+              "end",
+              null
+            ]
+          }
+        ],
+        "listDefs": {}
+      }
+    },
+    {
+      "chapter": 3,
+      "ink": {
+        "inkVersion": 21,
+        "root": [
+          [
+            {
+              "->": "chapter3"
+            },
+            [
+              "done",
+              {
+                "#n": "g-0"
+              }
+            ],
+            null
+          ],
+          "done",
+          {
+            "chapter3": [
+              [
+                "^森林深處有恐龍的語言，你聽得懂了。",
+                "\n",
+                "ev",
+                "str",
+                "^學恐龍打招呼",
+                "/str",
+                "/ev",
+                {
+                  "*": ".^.c-0",
+                  "flg": 4
+                },
+                "ev",
+                "str",
+                "^數一數腳印",
+                "/str",
+                "/ev",
+                {
+                  "*": ".^.c-1",
+                  "flg": 4
+                },
+                {
+                  "c-0": [
+                    "^ 恐龍也對你說了聲你好。",
+                    "\n",
+                    {
+                      "->": "done"
+                    },
+                    null
+                  ],
+                  "c-1": [
+                    "^ 地上有一串有趣的大腳印。",
+                    "\n",
+                    {
+                      "->": "done"
+                    },
+                    null
+                  ]
+                }
+              ],
+              null
+            ],
+            "done": [
+              "done",
+              null
+            ],
+            "global decl": [
+              "ev",
+              0,
+              {
+                "VAR=": "unlocked_count"
+              },
+              "/ev",
+              "end",
+              null
+            ]
+          }
+        ],
+        "listDefs": {}
+      }
+    },
+    {
+      "chapter": 4,
+      "ink": {
+        "inkVersion": 21,
+        "root": [
+          [
+            {
+              "->": "chapter4"
+            },
+            [
+              "done",
+              {
+                "#n": "g-0"
+              }
+            ],
+            null
+          ],
+          "done",
+          {
+            "chapter4": [
+              [
+                "^冰原很安靜，星星落在冰晶上。",
+                "\n",
+                "ev",
+                "str",
+                "^和冰龍一起滑冰",
+                "/str",
+                "/ev",
+                {
+                  "*": ".^.c-0",
+                  "flg": 4
+                },
+                "ev",
+                "str",
+                "^捧起一片雪花",
+                "/str",
+                "/ev",
+                {
+                  "*": ".^.c-1",
+                  "flg": 4
+                },
+                {
+                  "c-0": [
+                    "^ 冰龍轉了三個圈。",
+                    "\n",
+                    {
+                      "->": "done"
+                    },
+                    null
+                  ],
+                  "c-1": [
+                    "^ 雪花在你手心不會融化。",
+                    "\n",
+                    {
+                      "->": "done"
+                    },
+                    null
+                  ]
+                }
+              ],
+              null
+            ],
+            "done": [
+              "done",
+              null
+            ],
+            "global decl": [
+              "ev",
+              0,
+              {
+                "VAR=": "unlocked_count"
+              },
+              "/ev",
+              "end",
+              null
+            ]
+          }
+        ],
+        "listDefs": {}
+      }
+    },
+    {
+      "chapter": 5,
+      "ink": {
+        "inkVersion": 21,
+        "root": [
+          [
+            {
+              "->": "chapter5"
+            },
+            [
+              "done",
+              {
+                "#n": "g-0"
+              }
+            ],
+            null
+          ],
+          "done",
+          {
+            "chapter5": [
+              [
+                "^冰河紀的聖誕，恐龍們一起裝飾大雪人。",
+                "\n",
+                "ev",
+                "str",
+                "^幫雪人戴上帽子",
+                "/str",
+                "/ev",
+                {
+                  "*": ".^.c-0",
+                  "flg": 4
+                },
+                "ev",
+                "str",
+                "^和恐龍一起唱歌",
+                "/str",
+                "/ev",
+                {
+                  "*": ".^.c-1",
+                  "flg": 4
+                },
+                {
+                  "c-0": [
+                    "^ 雪人笑得很開心。",
+                    "\n",
+                    {
+                      "->": "done"
+                    },
+                    null
+                  ],
+                  "c-1": [
+                    "^ 大家唱起 winter 的歌。",
+                    "\n",
+                    {
+                      "->": "done"
+                    },
+                    null
+                  ]
+                }
+              ],
+              null
+            ],
+            "done": [
+              "done",
+              null
+            ],
+            "global decl": [
+              "ev",
+              0,
+              {
+                "VAR=": "unlocked_count"
+              },
+              "/ev",
+              "end",
+              null
+            ]
+          }
+        ],
+        "listDefs": {}
+      }
+    },
+    {
+      "chapter": 6,
+      "ink": {
+        "inkVersion": 21,
+        "root": [
+          [
+            {
+              "->": "chapter6"
+            },
+            [
+              "done",
+              {
+                "#n": "g-0"
+              }
+            ],
+            null
+          ],
+          "done",
+          {
+            "chapter6": [
+              [
+                "^北方的一夜，極光在天空跳舞。",
+                "\n",
+                "ev",
+                "str",
+                "^數一數極光",
+                "/str",
+                "/ev",
+                {
+                  "*": ".^.c-0",
+                  "flg": 4
+                },
+                "ev",
+                "str",
+                "^靠在恐龍身邊",
+                "/str",
+                "/ev",
+                {
+                  "*": ".^.c-1",
+                  "flg": 4
+                },
+                {
+                  "c-0": [
+                    "^ 極光像一條會發光的大河。",
+                    "\n",
+                    {
+                      "->": "done"
+                    },
+                    null
+                  ],
+                  "c-1": [
+                    "^ 恐龍的體溫很暖。",
+                    "\n",
+                    {
+                      "->": "done"
+                    },
+                    null
+                  ]
+                }
+              ],
+              null
+            ],
+            "done": [
+              "done",
+              null
+            ],
+            "global decl": [
+              "ev",
+              0,
+              {
+                "VAR=": "unlocked_count"
+              },
+              "/ev",
+              "end",
+              null
+            ]
+          }
+        ],
+        "listDefs": {}
+      }
+    }
+  ]
+}

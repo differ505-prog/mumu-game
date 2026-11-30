@@ -377,7 +377,7 @@ body:not([data-app-phase="play"]) .overlay {
      * Z4：上緣預留 30px 序號徽章的空間，避免徽章壓住題目圖／圖示。
      * 徽章為 absolute 定位，必須靠 padding 讓出空間。
      */
-    padding-top: calc(var(--s-4) + 26px);
+    padding-top: calc(var(--s-4) + 30px);
 }
 
 .control-btn__no {
@@ -418,6 +418,56 @@ body:not([data-app-phase="play"]) .overlay {
     display: block;
     width: 100%;
     height: 100%;
+}
+
+/*
+ * P4：序號徽章（色彩 ＋ 幾何形狀）——
+ * 答案鈕與視覺圖卡共用同一組徽章，幼兒靠「顏色 ＋ 形狀」1:1 對位。
+ * 徽章色彩由 --badge-color 決定（由 option-visual.js 依序號注入）。
+ */
+.option-badge {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    color: var(--badge-color, var(--accent-warm));
+    background: color-mix(in srgb, var(--badge-color, var(--accent-warm)) 18%, transparent);
+    border: 2px solid var(--badge-color, var(--accent-warm));
+    border-radius: var(--r-full);
+}
+
+.option-badge__shape {
+    display: block;
+    width: 30px;
+    height: 30px;
+}
+
+.option-badge__no {
+    position: absolute;
+    right: -6px;
+    bottom: -6px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 4px;
+    display: grid;
+    place-items: center;
+    font-size: var(--fs-xs);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--c-night-900);
+    background: var(--badge-color, var(--accent-warm));
+    border: 2px solid var(--c-night-900);
+    border-radius: var(--r-full);
+}
+
+/* 答案鈕的徽章置於左上角，圖片／剪影置中 */
+.control-btn--badge .option-badge {
+    position: absolute;
+    top: var(--s-2);
+    left: var(--s-2);
+    z-index: 1;
 }
 
 .control-btn--badge .control-btn__label {
@@ -862,6 +912,68 @@ body:not([data-app-phase="play"]) .overlay {
     text-align: left;
     white-space: pre-line;
     overflow-wrap: anywhere;
+}
+
+/* ---------- C2：逐句繪本對話卡 ---------- */
+/*
+ * 過場正文改以「短節奏卡片」呈現：每張卡 1–2 句，
+ * 下方附進度小點（1 / 4），讓幼兒清楚知道還有多少句。
+ */
+.story-beats {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--s-3);
+    width: 100%;
+    padding: var(--s-4);
+    border-radius: var(--r-lg);
+    background: color-mix(in srgb, var(--surface-raised, #1b2b4a) 78%, transparent);
+    border: 2px solid var(--border-soft);
+    cursor: pointer;
+    min-height: 132px;
+    justify-content: center;
+}
+
+.story-beats .story-scene__text {
+    max-height: none;
+    overflow: visible;
+    font-size: var(--fs-lg);
+    line-height: 1.9;
+    text-align: center;
+    white-space: normal;
+}
+
+.story-beats__progress {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s-2);
+    flex-wrap: wrap;
+}
+
+.story-beat-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: var(--r-full);
+    background: var(--border-soft);
+    transition: background var(--t-base) var(--e-standard),
+        transform var(--t-base) var(--e-spring);
+}
+
+.story-beat-dot.is-done {
+    background: color-mix(in srgb, var(--accent-warm, #f1c40f) 60%, transparent);
+}
+
+.story-beat-dot.is-on {
+    background: var(--accent-warm, #f1c40f);
+    transform: scale(1.35);
+}
+
+.story-beats__label {
+    font-size: var(--fs-sm);
+    color: var(--text-secondary);
+    margin-left: var(--s-2);
+    font-variant-numeric: tabular-nums;
 }
 
 /*
@@ -1419,6 +1531,7 @@ body:not([data-app-phase="play"]) .overlay {
 
 /* 圖鑑／地圖節點本身也須可點（>= 48px） */
 .dex-entry {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1443,6 +1556,56 @@ body:not([data-app-phase="play"]) .overlay {
     width: 72px;
     height: 72px;
     object-fit: contain;
+}
+
+/* ---------- C4：圖鑑互動玩具箱 ---------- */
+/*
+ * 已解鎖的恐龍被點擊時：跳一下 + 圖片彈跳，製造「活過來」的玩具感。
+ */
+.dex-entry--playing .dex-entry__art {
+    animation: dex-toy-hop 620ms var(--e-spring);
+}
+
+.dex-entry--playing .dex-entry__art img {
+    animation: dex-toy-bounce 620ms var(--e-spring);
+}
+
+@keyframes dex-toy-hop {
+    0% { transform: translateY(0); }
+    30% { transform: translateY(-8px); }
+    60% { transform: translateY(2px); }
+    100% { transform: translateY(0); }
+}
+
+@keyframes dex-toy-bounce {
+    0% { transform: scale(1) rotate(0deg); }
+    25% { transform: scale(1.12) rotate(-4deg); }
+    50% { transform: scale(0.96) rotate(3deg); }
+    75% { transform: scale(1.06) rotate(-2deg); }
+    100% { transform: scale(1) rotate(0deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dex-entry--playing .dex-entry__art,
+    .dex-entry--playing .dex-entry__art img {
+        animation: none;
+    }
+}
+
+/* 減少動效模式下的文字氣泡提示（取代粒子爆發） */
+.dex-entry__bubble {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    z-index: 2;
+    padding: 2px var(--s-2);
+    border-radius: var(--r-full);
+    background: var(--accent-warm, #f1c40f);
+    color: #0a1a3c;
+    font-size: var(--fs-xs, 12px);
+    font-weight: 800;
+    white-space: nowrap;
+    pointer-events: none;
 }
 
 .dex-entry__lock {
@@ -1603,6 +1766,18 @@ body:not([data-app-phase="play"]) .overlay {
 
 /* 遊玩期間頁尾隱藏（不得遮住工具列與答案鈕） */
 body[data-app-phase="play"] .app-footer {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/*
+ * P2：僅在**開始畫面可見**時顯示頁尾。
+ * 進入關卡地圖、回合遊玩、圖鑑等畫面時一律隱藏 ——
+ * 否則固定頁尾會壓住地圖的最後一列章節卡與分頁器（內容被遮擋）。
+ */
+body:not([data-app-phase="start"]) .app-footer,
+body[data-app-phase="start"]:not(:has(#start-overlay:not(.hidden))) .app-footer {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -1870,12 +2045,16 @@ body[data-app-phase="play"] .app-footer {
 .settings-card {
     display: flex;
     flex-direction: column;
-    gap: var(--s-4);
+    gap: var(--s-3);
     width: min(520px, 92vw);
     /* W5：卡片置中（置中於遮罩層內，兩側等距） */
     margin: 0 auto;
-    max-height: 88dvh;
-    padding: var(--s-6) var(--s-5);
+    /*
+     * P5：卡片總高度壓在 <= 580px —— 800px 高的視窗（桌機 1280×800）
+     * 無需捲動即可完整露出「關閉」按鈕。
+     */
+    max-height: min(580px, 88dvh);
+    padding: var(--s-4) var(--s-4);
     background: var(--bg-elevated);
     border: 1px solid var(--border-soft);
     border-radius: var(--r-lg);
@@ -1891,7 +2070,7 @@ body[data-app-phase="play"] .app-footer {
  * 確保卡片底部不會被固定頁尾壓住 —— 設定面板因此不需要「捲到底才看得到」。
  */
 body:not([data-app-phase="play"]) .settings-card {
-    max-height: calc(88dvh - var(--s-6) - 92px);
+    max-height: min(580px, calc(88dvh - var(--s-6) - 92px));
 }
 
 /* Z5：設定卡副標題（區塊說明，例：音量 / Sound） */
@@ -1926,7 +2105,7 @@ body:not([data-app-phase="play"]) .settings-card {
 .settings-card__body {
     display: flex;
     flex-direction: column;
-    gap: var(--s-3);
+    gap: var(--s-2);
 }
 
 .settings-card__actions {
@@ -1937,24 +2116,50 @@ body:not([data-app-phase="play"]) .settings-card {
     border-top: 1px solid var(--border-soft);
 }
 
-.settings-card__actions .level-btn {
+/*
+ * P5：次要操作鈕的緊湊 2 欄格 —— 3 顆按鈕（無障礙／加入主畫面／隱私權同意）
+ * ＋「回到地圖」共 4 顆 → 2 欄 × 2 列，取代原本的單欄直排。
+ */
+.settings-card__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--touch-gap);
+}
+
+.settings-card__grid .level-btn {
     width: 100%;
-    min-height: max(48px, var(--touch-min));
+    min-width: 0;
+    min-height: max(44px, var(--touch-min));
+    padding: var(--s-2) var(--s-3);
+    font-size: var(--fs-sm);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 「關閉」鈕單獨佔滿一整列（置底），確保不會被裁切 */
+.settings-card__close {
+    width: 100%;
+    min-height: max(44px, var(--touch-min));
 }
 
 .settings {
     display: flex;
     flex-direction: column;
-    gap: var(--s-3);
+    gap: var(--s-2);
 }
 
+/*
+ * P5：滑桿列更緊湊（每列 40px），讓整張設定卡 <= 580px ——
+ * 800px 高的視窗（桌機 1280×800）無需捲動即可完整露出「關閉」按鈕。
+ */
 .settings__row {
     display: grid;
     grid-template-columns: 5.5em 1fr 3em;
     align-items: center;
     gap: var(--s-3);
-    min-height: max(48px, var(--touch-min));
-    font-size: var(--fs-md);
+    min-height: 40px;
+    font-size: var(--fs-sm);
     color: var(--text-secondary);
 }
 
@@ -1990,16 +2195,39 @@ body:not([data-app-phase="play"]) .settings-card {
     width: 100%;
     max-width: var(--content-max, 1100px);
     /*
-     * W3：為右上角的「返回」鈕（.overlay__back）預留獨立空間，
-     * 徹底消除「返回」壓到「家長報告」卡片的重疊。
-     * 68px >= 返回鈕高度(var(--touch-min)=64px) + 間距。
-     *
-     * Z1：提升為 84px —— 84px 為 HUD 狀態列（含 safe-area 偏移）高度，
-     * 確保返回鈕與「每日挑戰 / 恐龍圖鑑 / 家長報告」卡片皆不被 HUD 遮住。
+     * P2：頂部留白改由 #levelmap-root 的 padding 承擔（84px 為 HUD 列高度），
+     * 確保標題列（含返回鈕）與下方卡片皆不被 HUD 遮住。
      */
-    padding-top: 84px;
+    padding-top: 0;
     /* Z1：底部留白，避免最後一列章節卡與頁尾／分頁器重疊 */
     padding-bottom: var(--s-4);
+}
+
+/*
+ * P2：地圖標題列 —— 「返回」鈕與標題同行左右對齊。
+ * 非 position: fixed（固定定位會壓到「家長報告」卡片）。
+ */
+.levelmap__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+    width: 100%;
+    padding-bottom: var(--s-2);
+}
+
+.levelmap__heading {
+    margin: 0;
+    font-size: var(--fs-xl);
+    color: var(--text-primary);
+    text-align: left;
+}
+
+.levelmap__back {
+    flex: 0 0 auto;
+    min-width: auto;
+    min-height: max(44px, var(--touch-min));
+    padding: var(--s-2) var(--s-4);
 }
 
 /*
@@ -2007,7 +2235,13 @@ body:not([data-app-phase="play"]) .settings-card {
  * 桌面版捲軸過寬（預設 15px+）會把卡片往內擠、產生「左右不對稱」的視覺瑕疵；
  * 此處改為 8px 細軸 + 深色底，並保留左右 padding 讓內容不被裁切。
  */
+/*
+ * P2：地圖容器 —— 內容由頂端對齊（不再置中，避免首屏頂部被裁），
+ * 四周留白以讓「返回」鈕與頁尾皆不遮擋任何卡片。
+ */
 #levelmap-root {
+    justify-content: flex-start;
+    padding: var(--s-4) var(--s-4) var(--s-8);
     scrollbar-width: thin;
     scrollbar-color: var(--c-night-900, #1b2a4a) transparent;
 }
@@ -2190,6 +2424,65 @@ body:not([data-app-phase="play"]) .settings-card {
     width: 100%;
     padding-top: var(--s-2);
     background: linear-gradient(to top, var(--bg-elevated) 60%, transparent);
+}
+
+/* ---------- C3：章節互動二選一按鈕 ---------- */
+.story-ink-choices {
+    display: flex;
+    gap: var(--s-3);
+    justify-content: center;
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.ink-choice {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    min-height: var(--touch-min, 48px);
+    padding: var(--s-3) var(--s-5);
+    border-radius: var(--r-full);
+    border: 2px solid var(--accent-warm, #f1c40f);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    font-size: var(--fs-lg);
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform var(--t-base) var(--e-spring),
+        background var(--t-base) var(--e-standard);
+}
+
+.ink-choice:hover,
+.ink-choice:focus-visible {
+    background: color-mix(in srgb, var(--accent-warm, #f1c40f) 22%, var(--bg-elevated));
+    transform: translateY(-2px);
+}
+
+.ink-choice--b {
+    border-color: var(--accent-cool, #7fd4c1);
+}
+
+.ink-choice__badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--r-full);
+    background: var(--accent-warm, #f1c40f);
+    color: #0a1a3c;
+    font-size: var(--fs-md);
+    font-weight: 800;
+}
+
+.ink-choice--b .ink-choice__badge {
+    background: var(--accent-cool, #7fd4c1);
+}
+
+.ink-choice__label {
+    max-width: 8em;
+    text-align: left;
+    overflow-wrap: anywhere;
 }
 
 /*

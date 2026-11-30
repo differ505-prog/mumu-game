@@ -49,6 +49,8 @@ export function createAudioSettings(root) {
      * 建立（必要時重建）設定卡 DOM。
      *
      * Z5：所有滑桿與操作鈕都必須在 `.settings-card` 內。
+     * P5：僅保留**單層** `.settings-card`（消除巢狀雙層卡片），
+     *     卡片總高度壓在 <= 580px —— 800px 高的視窗無需捲動即可完整露出「關閉」。
      * @returns {boolean} 是否實際重建了卡片
      */
     function mount() {
@@ -58,8 +60,11 @@ export function createAudioSettings(root) {
              * Z5：
              *   - 標題為「設定」（家長可辨識的入口），下方再標「音量」區段。
              *   - `#settings-card-actions` 為**卡片內**的動作列，
-             *     main.js 追加的 5 顆操作鈕（無障礙／加入主畫面／隱私權同意／
-             *     回到地圖／關閉）都會落在同一張卡片內，不會溢出到遮罩層上。
+             *     main.js 追加的次要操作鈕（無障礙／加入主畫面／隱私權同意／
+             *     回到地圖）都會落在同一張卡片內，不會溢出到遮罩層上。
+             * P5：
+             *   - `#settings-card-grid` 為 2 欄格網格，承載 3 顆次要按鈕；
+             *   - 「關閉」鈕單獨佔滿一整列（置底），確保不會被裁切。
              */
             root.innerHTML = `
         <div class="settings-card settings-card--settings" role="dialog" aria-modal="true" aria-labelledby="settings-card-title">
@@ -91,7 +96,9 @@ export function createAudioSettings(root) {
                     <input type="checkbox" id="settings-mute" ${initial.muted ? "checked" : ""} />
                 </label>
             </div>
-            <div class="settings-card__actions" id="settings-card-actions"></div>
+            <div class="settings-card__actions" id="settings-card-actions">
+                <div class="settings-card__grid" id="settings-card-grid"></div>
+            </div>
         </div>
     `;
 
@@ -123,11 +130,19 @@ export function createAudioSettings(root) {
         mount,
 
         /**
-         * 卡片內部的動作列（5 顆操作鈕掛載處）。
+         * 卡片內部的動作列（次要操作鈕掛載處）。
          * @returns {HTMLElement|null}
          */
         actions() {
             return root.querySelector("#settings-card-actions");
+        },
+
+        /**
+         * P5：2 欄格網格容器（承載 3 顆次要按鈕，緊湊排列）。
+         * @returns {HTMLElement|null}
+         */
+        grid() {
+            return root.querySelector("#settings-card-grid");
         }
     };
 }

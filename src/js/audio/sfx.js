@@ -5,9 +5,18 @@
  * - 零資產體積（離線快取小）
  * - 音高與包絡可依語速調整（對聽覺辨識遊戲尤其重要）
  * - 不需處理音檔授權
+ *
+ * B1：導入 ZzFX（`src/vendor/zzfx.js`）提供**多層質感合成**：
+ * - `content/sfx-map.json` 的音效定義若帶有 `zzfx` 參數陣列，
+ *   即改以 ZzFX 合成（具備噪音包絡／顫音／FM 泛音／濾波质感），
+ *   並輸出到 `bus("sfx")`。
+ * - `zzfx` 可為單一參數陣列 `[...20]`（單層），
+ *   或多層參數陣列 `[[...], [...]]`（泛音堆疊，音色更厚實）。
+ * - 沒有 `zzfx` 欄位時維持原有單振盪器路徑（向後相容 fallback）。
  */
 
 import { bus, context, ensureAudio } from "./mixer.js";
+import { ZZFX } from "../../vendor/zzfx.js";
 
 /** @type {Record<string, any>} */
 let sfxMap = {};
@@ -42,8 +51,13 @@ function pickVariant(variants, seed) {
 
 /**
  * 播放音效。
+ *
+ * 優先路徑：ZzFX 多層質感合成（有 `zzfx` 參數時）。
+ * 降級路徑：原生單振盪器 + BiquadFilter（無 `zzfx` 參數時）。
+ *
  * @param {string} id
  * @param {{ seed?: number, rate?: number }} [opts]
+ * @returns {void}
  */
 export function playSfx(id, opts = {}) {
     const def = sfxMap[id];
@@ -52,11 +66,17 @@ export function playSfx(id, opts = {}) {
     const ctx = context() || ensureAudio();
     if (!ctx) return;
 
+    const dest = bus("sfx");
+    if (!dest) return;
+
     const variant = /** @type {any} */ (pickVariant(def.variants || [], opts.seed ?? Math.floor(Math.random() * 1000)));
     if (!variant) return;
 
-    const dest = bus("sfx");
-    if (!dest) return;
+    // B1：ZzFX 質感路徑
+    if (Array.isArray(def.zzfx) && def.zzfx.length) {
+        if (playZzfx(def.zzfx, dest, opts)) return;
+        // ZzFX 失敗 → 落到下方原生路徑
+    }
 
     const now = ctx.currentTime;
     const dur = (def.durationMs || 120) / 1000;
@@ -91,6 +111,44 @@ export function playSfx(id, opts = {}) {
 
     osc.start(now);
     osc.stop(now + attack + release + 0.05);
+}
+
+/**
+ * 以 ZzFX 合成並播放質感音效。
+ *
+ * `params` 格式：
+ * - `number[]` → 單層（ZzFX 的 20 個參數）
+ * - `number[][]` → 多層泛音堆疊（每層各自合成後混合）
+ *
+ * 音量換算：ZzFX 的 volume 為 0~1 線性值，此處依 `gainDb` 換算為峰值比例，
+ * 再乘上 ZzFX 全域 volume（0.3）避免刺耳。
+ *
+ * @param {number[]|number[][]} params ZzFX 參數
+ * @param {AudioNode} dest 目標 bus
+ * @param {{ rate?: number }} [opts]
+ * @returns {boolean} 是否成功播放
+ */
+function playZzfx(params, dest, opts) {
+    try {
+        const layers = /** @type {number[][]} */ (Array.isArray(params[0]) ? params : [params]);
+        const ctx = context();
+        if (!ctx) return false;
+
+        // 將 mixer 的 bus 設為 ZzFX 的輸出目標（取代 ctx.destination）
+        ZZFX.destination = dest;
+        ZZFX.audioContext = ctx;
+        // 依 rate 調整音高（playSamples 的 rate 參數）
+        const rate = opts?.rate ?? 1;
+        for (const layer of layers) {
+            if (!Array.isArray(layer) || !layer.length) continue;
+            ZZFX.playSamples([ZZFX.buildSamples(...layer)], 1, rate, 0, false);
+        }
+        return true;
+    } catch (err) {
+        // ZzFX 不可用（無 Web Audio／語法異常）→ 靜默降級
+        void err;
+        return false;
+    }
 }
 
 /**

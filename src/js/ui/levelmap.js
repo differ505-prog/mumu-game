@@ -69,6 +69,19 @@ export function renderLevelMap(root, bundle, progress, locale) {
     root.innerHTML = `
         <div class="levelmap">
             <!--
+                P2：地圖標題列（.levelmap__header）——
+                「返回」鈕直接渲染在此列（與標題同行左右對齊），
+                **不得**使用 position: fixed（會壓到「家長報告」卡片）。
+                由於此列位於 renderLevelMap() 的輸出內，
+                翻頁重繪時按鈕會一併重建 —— 確保第 2 頁仍可返回。
+            -->
+            <div class="levelmap__header">
+                <h2 class="levelmap__heading">${en ? "Level Map" : "關卡地圖"}</h2>
+                <button class="level-btn level-btn--secondary levelmap__back"
+                        id="levelmap-back" type="button"
+                        aria-label="${en ? "Back" : "返回"}">${en ? "Back" : "返回"}</button>
+            </div>
+            <!--
                 W3：獨立導覽列 —— 為右上角的「返回」鈕保留專屬空間，
                 下方卡片（每日挑戰／恐龍圖鑑／家長報告）不再被壓到。
             -->
@@ -217,6 +230,15 @@ export function renderLevelMap(root, bundle, progress, locale) {
 
             if (target.closest("[data-daily]")) {
                 if (daily.level) mapSelect?.(daily.level.id);
+                return;
+            }
+
+            /*
+             * P2：「返回」鈕 —— 以事件委派處理，確保翻頁後按鈕仍可操作
+             * （按鈕會隨 renderLevelMap() 重繪而換成新的節點）。
+             */
+            if (target.closest("#levelmap-back")) {
+                root.dispatchEvent(new CustomEvent("levelmap:back", { bubbles: true }));
             }
         });
     }

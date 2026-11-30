@@ -39,6 +39,51 @@
         bottom: calc(env(safe-area-inset-bottom) + var(--s-3) + var(--footer-reserve));
     }
 
+    /*
+     * P1：直向時 #tv-view 改為直向堆疊（場景區在上、氣泡與角色在下），
+     * 讓 #bubble 以**正常流**（position: relative）排在場景下方，
+     * 不再以 bottom: calc(...) 反推位置 —— 反推方式在直向時會把氣泡
+     * 推到 y < 0（畫面上緣之外）造成裁切，且會壓到 #hud 與 #status-text。
+     */
+    #tv-view {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        padding-top: 88px;
+        background: transparent;
+    }
+
+    /*
+     * P1：控制區在直向時保持透明（否則底層白底會在場景與控制區交界露出色塊）。
+     */
+    #controls-view {
+        background: transparent;
+    }
+
+    /*
+     * P1：氣泡改為正常流元素 —— 不再用 absolute + bottom 反推，
+     * 避免（a）超出畫面上緣被裁切、（b）壓住 HUD／狀態文字。
+     */
+    #bubble {
+        position: relative;
+        bottom: auto;
+        left: auto;
+        transform: none;
+        margin: 0 auto var(--s-2);
+        max-width: 90vw;
+    }
+
+    /*
+     * P1：直向時角色立繪縮小（22dvh），讓「角色 + 氣泡 + 答案鈕」
+     * 三段在 390×844 直向畫面內完整可見，且不與氣泡重疊。
+     */
+    .char__art {
+        --char-max-h: 22dvh;
+    }
+
+    /* 角色層下移，消除中景接縫（Z2） */
+
     #toast-layer {
         bottom: calc(env(safe-area-inset-bottom) + 140px);
     }
@@ -93,12 +138,41 @@
      * 會壓住 #controls-view 內最後一排答案鈕 —— 故預留右側安全內距。
      */
     #controls-view {
+        /*
+         * P1：橫向時控制區改為**直向堆疊**（進度圓點在上、答案鈕在下），
+         * 讓 .seq-progress 的 3 顆圓點完整位於答案鈕上方、不被裁切。
+         * 原本為橫向 flex，圓點會被推到右側工具列底下而遭裁掉。
+         */
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: var(--s-2);
         padding-right: max(88px, calc(var(--touch-min) + var(--s-6)));
         /*
          * Z2：橫向時底部需完整保留 safe-area，否則答案鈕會貼齊／溢出瀏海，
          * 在 iPhone 橫向（底部有 home 指示條）時最後一排按鈕會被切掉。
          */
         padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /*
+     * P1：進度圓點列在橫向時置中且不可被裁切。
+     */
+    .seq-progress {
+        flex: 0 0 auto;
+        align-self: center;
+        justify-content: center;
+        width: auto;
+        margin: 0;
+        padding: var(--s-1) var(--s-3);
+    }
+
+    /*
+     * P1：答案鈕不得因中文標籤過長而斷成兩行（例：「貓頭鷹」）。
+     */
+    .option-btn {
+        min-width: 72px;
+        white-space: nowrap;
     }
 
     /*

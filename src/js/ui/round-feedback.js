@@ -60,7 +60,8 @@ export function feedbackCorrect(opts = {}) {
 
     const layer = particleLayer();
     if (layer) {
-        burst(layer, { kind: "sparkle", count: 16 });
+        // A4：改用五角星形（繪本式），比圓點更有慶祝感
+        burst(layer, { kind: "star", count: 16 });
     }
 
     // 序列進行中的小反應：短暫後還原
@@ -91,7 +92,8 @@ export function feedbackStep() {
 
     const layer = particleLayer();
     if (layer) {
-        burst(layer, { kind: "dust", count: 6 });
+        // A4：音符形 —— 序列進行中的「下一個」提示，與答對的星星區隔
+        burst(layer, { kind: "music", count: 6 });
     }
 }
 

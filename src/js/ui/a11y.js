@@ -250,12 +250,12 @@ function buildSequenceCards(steps, activeIndex) {
 /**
  * 回合視覺圖卡（當題的結構化選項，W2）。
  *
- * 每張卡帶**醒目序號**與（若有）圖片／標籤，
- * 讓 3–6 歲幼兒不識字也能靠序號與圖像作答。
+ * 每張卡帶**醒目序號徽章**（色彩 ＋ 幾何形狀）與（若有）圖片／標籤，
+ * 讓 3–6 歲幼兒不識字也能靠「顏色 ＋ 形狀」與答案鈕 1:1 對應。
  *
- * Z4：改用共用的 `describeOptions()` —— 序號、圖片、剪影皆與
- * 答案鈕（main.js）**完全相同**，且剪影依選項 id 決定（非索引），
- * 因此同一個選項在任何排列下都是同一個圖示，幼兒可 1:1 對應。
+ * P4：徽章改用共用的 `describeOptions()` —— 序號、色彩、形狀皆與
+ * 答案鈕（main.js）**完全相同**，且徽章由序號唯一決定（非索引雜湊），
+ * 因此不會出現「動物配聖誕樹」這類內容錯配的剪影。
  *
  * @param {Array<{label?:string,image?:string,id?:string}>} cards
  * @returns {HTMLElement}
@@ -269,11 +269,13 @@ function buildRoundCards(cards) {
         const item = document.createElement("li");
         item.className = "visual-fallback__round-card";
 
-        const no = document.createElement("span");
-        no.className = "visual-fallback__round-no";
-        no.setAttribute("aria-hidden", "true");
-        no.textContent = String(view.no);
-        item.appendChild(no);
+        // P4：序號徽章（色彩 ＋ 幾何形狀）—— 與答案鈕完全一致
+        const badge = document.createElement("span");
+        badge.className = "option-badge";
+        badge.style.setProperty("--badge-color", view.badgeColor);
+        badge.setAttribute("aria-hidden", "true");
+        badge.innerHTML = `${view.glyph}<span class="option-badge__no">${view.no}</span>`;
+        item.appendChild(badge);
 
         const body = document.createElement("span");
         body.className = "visual-fallback__round-body";
@@ -286,13 +288,6 @@ function buildRoundCards(cards) {
             img.loading = "lazy";
             img.decoding = "async";
             body.appendChild(img);
-        } else if (view.glyph) {
-            // Z4：無圖片時顯示與答案鈕相同的自繪 SVG 剪影（內嵌 currentColor）
-            const glyph = document.createElement("span");
-            glyph.className = "visual-fallback__round-glyph";
-            glyph.setAttribute("aria-hidden", "true");
-            glyph.innerHTML = view.glyph;
-            body.appendChild(glyph);
         }
         if (view.label) {
             const text = document.createElement("span");
@@ -331,9 +326,13 @@ export function showVisualFallback(root, payload = {}) {
     const en = payload.locale === "en-US";
     const hint = document.createElement("p");
     hint.className = "visual-fallback__hint";
-    hint.textContent = payload.reason === "muted"
-        ? (en ? "Voice is off. Use the cards." : "語音已關閉，請看圖卡作答")
-        : (en ? "Voice is unavailable. Use the cards." : "語音無法使用，請看圖卡作答");
+    if (payload.reason === "replay") {
+        hint.textContent = en ? "Listen again. Match the cards." : "再聽一次，請看圖卡配對";
+    } else if (payload.reason === "muted") {
+        hint.textContent = en ? "Voice is off. Use the cards." : "語音已關閉，請看圖卡作答";
+    } else {
+        hint.textContent = en ? "Voice is unavailable. Use the cards." : "語音無法使用，請看圖卡作答";
+    }
     host.appendChild(hint);
 
     // 順序大圖卡（示範播放時）——優先於最小對並列卡

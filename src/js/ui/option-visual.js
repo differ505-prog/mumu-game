@@ -1,5 +1,5 @@
 /**
- * 選項視覺描述（Z4：答案鈕與視覺圖卡 1:1 視覺配對）。
+ * 選項視覺描述（P4：1:1 色彩＋幾何序號徽章）。
  *
  * 舊實作有兩個獨立且互不知情的來源：
  *   1. 答案鈕（main.js）以**索引**取 OPTION_GLYPHS[i % n] —— 因此
@@ -8,43 +8,103 @@
  *
  * 兩者對同一題會畫出不同的東西，幼兒無法把「看到的圖」對到「該按的鈕」。
  *
- * 本模組是**唯一事實來源**：
- *   - 序號（no）、圖片（image）、文字（label）、剪影（glyph）皆由同一個
- *     `describeOptions()` 產生，答案鈕與視覺圖卡共用同一組描述。
- *   - glyph 由**選項 id** 雜湊決定（非索引），因此同一個選項在任何位置、
- *     任何順序下永遠是同一個圖示 —— 配對穩定且不會隨排序漂移。
- *   - 同一回合內若兩個選項雜湊到同一剪影，會以**確定性**方式（依 id 排序
- *     逐一提用空位）指派不同剪影；因指派只依賴「id 集合」而非順序，
- *     答案鈕與視覺圖卡即使收到的陣列順序略有差異也會得到**完全相同**的結果。
+ * P4（本模組為唯一事實來源）：
+ *   - **序號徽章**一律由 `describeOptions()` 產生：每個序號對應固定的
+ *     「色彩 ＋ 幾何形狀」組合（1 暖金圓、2 藍綠菱形、3 珊瑚六邊形…），
+ *     共 8 種高對比組合，**與選項內容無關**（不猜測動物的形狀），
+ *     因此不會出現「動物配聖誕樹」這類錯亂剪影。
+ *   - 色彩與形狀**同時**渲染於答案鈕（`.option-btn`）與視覺圖卡
+ *     （`#visual-fallback`），幼兒只要比對「顏色 ＋ 形狀」即可 1:1 對位。
+ *   - 徽章指派只依賴「序號」而非陣列順序 —— 同一題在兩處必定完全一致。
  *
- * 零 Emoji 原則：所有圖示皆為內嵌 SVG（currentColor）。
+ * 零 Emoji 原則：所有徽章皆為內嵌 SVG（currentColor）。
  */
 
 /**
- * 回合選項的自繪 SVG 剪影（W2：零 Emoji 原則）。
+ * 序號徽章的幾何形狀（viewBox 0 0 40 40，中心 20,20）。
  *
- * 3–6 歲幼兒不識字，答案鈕必須有**視覺徽章 + 圖形**才辨識得出差異。
- * 這裡以內嵌 SVG（currentColor）提供 6 種高辨識度剪影。
- *
+ * 每個形狀為單一 path/stroke 指令組合，純幾何、幼兒可辨識。
  * @type {string[]}
  */
-export const OPTION_GLYPHS = [
-    // ① 恐龍足跡
-    '<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-3 0-4 3-4 6 0 2 1 3 1 5s1 4-1 6-3 1-4-1"/><path d="M16 5c2 1 2 3 2 5"/><circle cx="6" cy="16" r="1.6"/><circle cx="18" cy="15" r="1.6"/></svg>',
-    // ② 雪花
-    '<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M4 7l16 10M20 7L4 17"/><path d="M12 6l2.2-2.2M12 6L9.8 3.8M12 18l2.2 2.2M12 18l-2.2 2.2"/></svg>',
-    // ③ 禮物
-    '<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M3 12h18M12 8v13"/><path d="M12 8S9.5 8 8.5 6.5 10 3.5 12 8Zm0 0s2.5 0 3.5-1.5S14 3.5 12 8Z"/></svg>',
-    // ④ 星星
-    '<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.4l5.9-.9z"/></svg>',
-    // ⑤ 樹
-    '<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l5 7h-3l4 6H6l4-6H7z"/><path d="M12 16v5"/></svg>',
-    // ⑥ 波浪（聲音）
-    '<svg viewBox="0 0 24 24" width="56" height="56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h2l2-6 3 12 3-9 2 5 2-3h2"/></svg>'
+export const BADGE_SHAPES = [
+    // ① 圓
+    '<circle cx="20" cy="20" r="14" fill="none" stroke="currentColor" stroke-width="3"/>',
+    // ② 菱形
+    '<path d="M20 5 35 20 20 35 5 20Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>',
+    // ③ 六邊形
+    '<path d="M20 5 33 12.5 33 27.5 20 35 7 27.5 7 12.5Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>',
+    // ④ 方形
+    '<rect x="6" y="6" width="28" height="28" rx="3" fill="none" stroke="currentColor" stroke-width="3"/>',
+    // ⑤ 三角形
+    '<path d="M20 5 35 32H5Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>',
+    // ⑥ 星形（五角）
+    '<path d="M20 4 24.6 14.2 35.6 15.4 27.3 22.6 29.7 33.4 20 27.6 10.3 33.4 12.7 22.6 4.4 15.4 15.4 14.2Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>',
+    // ⑦ 半圓（上）
+    '<path d="M6 22a14 14 0 0 1 28 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+    // ⑧ 十字
+    '<path d="M20 6v28M6 20h28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'
 ];
 
 /**
- * 以選項 id 決定穩定的剪影索引。
+ * 序號徽章的配色（高對比色票；皆為亮色以在深藍底上清楚可辨）。
+ *
+ * 索引與 BADGE_SHAPES 一一對應 —— 第 n 個序號永遠是同一個顏色 ＋ 同一個形狀。
+ * @type {string[]}
+ */
+export const BADGE_COLORS = [
+    "#f1c40f", // ① 暖金
+    "#4fd1c5", // ② 藍綠
+    "#ff8a70", // ③ 珊瑚
+    "#a78bfa", // ④ 淡紫
+    "#7ee787", // ⑤ 嫩綠
+    "#ffd166", // ⑥ 琥珀
+    "#67e8f9", // ⑦ 水藍
+    "#ff9ff3" // ⑧ 桃粉
+];
+
+/**
+ * 序號徽章的 SVG 樣式（供 CSS 設定尺寸）。
+ * @param {number} index 序號（1 起算）
+ * @returns {string} SVG 字串
+ */
+export function badgeSvg(index) {
+    const i = Math.max(0, (Math.floor(index) || 1) - 1);
+    const shape = BADGE_SHAPES[i % BADGE_SHAPES.length];
+    const color = BADGE_COLORS[i % BADGE_COLORS.length];
+    return `<svg class="option-badge__shape" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true" focusable="false">
+        <g style="color:${color}">${shape}</g>
+    </svg>`;
+}
+
+/**
+ * 徽章底色（SVG 的 fill，用於整顆徽章的圓角底）。
+ * @param {number} index 序號（1 起算）
+ * @returns {string} 色碼
+ */
+export function badgeColor(index) {
+    const i = Math.max(0, (Math.floor(index) || 1) - 1);
+    return BADGE_COLORS[i % BADGE_COLORS.length];
+}
+
+/**
+ * 序號徽章的完整 HTML（序號文字 ＋ 幾何形狀）。
+ *
+ * 序號文字與幾何形狀**同時**出現，色彩與形狀皆由序號唯一決定 ——
+ * 因此答案鈕與視覺圖卡必定 1:1 對應，且不會出現內容錯配。
+ *
+ * @param {number} index 序號（1 起算）
+ * @returns {string} HTML 字串（僅含靜態 SVG 與數字，無內容型資料）
+ */
+export function badgeMarkup(index) {
+    const no = Math.max(1, Math.floor(index) || 1);
+    return `<span class="option-badge" style="--badge-color:${badgeColor(no)}" aria-hidden="true">
+        ${badgeSvg(no)}
+        <span class="option-badge__no">${no}</span>
+    </span>`;
+}
+
+/**
+ * 以選項 id 決定穩定的剪影索引（相容層：保留舊 API 以免破壞既有呼叫）。
  *
  * **不得**改用陣列索引 —— 索引會隨選項排序漂移，
  * 造成「同一個選項在不同回合變成不同圖示」的錯亂配對。
@@ -58,42 +118,7 @@ export function glyphIndexFor(id) {
     for (let i = 0; i < key.length; i++) {
         hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
     }
-    return hash % OPTION_GLYPHS.length;
-}
-
-/**
- * 為一組選項指派**互不重複**的剪影索引。
- *
- * 指派只依賴「id 集合」（依 id 字典序處理），因此與呼叫端收到的
- * 陣列順序無關 —— 答案鈕與視覺圖卡必定得到完全一致的結果。
- *
- * @param {string[]} ids
- * @returns {Map<string, number>}
- */
-function assignGlyphs(ids) {
-    /** @type {Map<string, number>} */
-    const assigned = new Map();
-    const used = new Set();
-
-    // 依 id 排序處理，確保指派結果與順序無關（確定性）
-    const unique = [...new Set(ids)].sort();
-
-    for (const id of unique) {
-        const base = glyphIndexFor(id);
-        let slot = base;
-        // 已被占用則往後探位（最多繞一圈）
-        for (let i = 0; i < OPTION_GLYPHS.length; i++) {
-            const candidate = (base + i) % OPTION_GLYPHS.length;
-            if (!used.has(candidate)) {
-                slot = candidate;
-                break;
-            }
-        }
-        used.add(slot);
-        assigned.set(id, slot);
-    }
-
-    return assigned;
+    return hash % BADGE_SHAPES.length;
 }
 
 /**
@@ -104,6 +129,8 @@ function assignGlyphs(ids) {
  *   id: string,
  *   image: string,
  *   label: string,
+ *   badge: string,
+ *   badgeColor: string,
  *   glyph: string,
  *   hasImage: boolean
  * }} OptionView
@@ -113,26 +140,28 @@ function assignGlyphs(ids) {
  * 產生一組選項的統一視覺描述。
  *
  * 答案鈕（main.js）與視覺圖卡（a11y.js）都呼叫本函式，
- * 因此同一題在兩處的序號、圖片與剪影必定**完全一致**。
+ * 因此同一題在兩處的序號、圖片與徽章必定**完全一致**。
  *
  * @param {Array<{ id?: unknown, label?: unknown, image?: unknown }>} options
  * @returns {OptionView[]}
  */
 export function describeOptions(options) {
     const list = Array.isArray(options) ? options : [];
-    const ids = list.map((/** @type {any} */ o, /** @type {number} */ i) => String(o?.id ?? i));
-    const glyphMap = assignGlyphs(ids);
 
     return list.map((/** @type {any} */ o, /** @type {number} */ i) => {
-        const id = ids[i];
+        const id = String(o?.id ?? i);
         const image = typeof o?.image === "string" ? o.image : "";
         const label = typeof o?.label === "string" ? o.label : "";
+        const no = i + 1;
         return {
-            no: i + 1,
+            no,
             id,
             image,
             label,
-            glyph: OPTION_GLYPHS[glyphMap.get(id) ?? glyphIndexFor(id)],
+            badge: badgeMarkup(no),
+            badgeColor: badgeColor(no),
+            // 相容欄位：舊呼叫端讀取 glyph（剪影），改為幾何徽章的形狀
+            glyph: badgeSvg(no),
             hasImage: Boolean(image)
         };
     });
@@ -154,7 +183,9 @@ export function describeOption(option, index) {
             id,
             image: "",
             label: "",
-            glyph: OPTION_GLYPHS[glyphIndexFor(id)],
+            badge: badgeMarkup(index + 1),
+            badgeColor: badgeColor(index + 1),
+            glyph: badgeSvg(index + 1),
             hasImage: false
         };
     }
