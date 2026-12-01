@@ -10,150 +10,12 @@
  *  - ridge   遠山（多峰折線 + 雪頂）
  *  - forest  針葉樹林（三角疊層）
  *  - crystal 冰晶（菱形 / 六角稜柱）
+ *
+ * T1（視覺工藝重塑）：sky 層**不再**渲染突兀的大灰白橢圓光暈
+ * （該橢圓疊在手繪背景上會形成「灰白大橢圓」的生硬亮斑）。
+ * 改為極輕量的**柔和星芒／暖光點綴**（小徑徑、極低透明度），
+ * 讓精緻的手繪小屋、瀑布與極光保持清晰可見。
  */
-
-/**
- * 以固定亂數序列產生可重現的隨機數（避免每次渲染不一致）。
- * @param {number} seed 種子
- * @returns {() => number} 0~1 亂數函式
- */
-function mulberry32(seed) {
-    let a = seed >>> 0;
-    return function next() {
-        a += 0x6d2b79f5;
-        let t = a;
-        t = Math.imul(t ^ (t >>> 15), t | 1);
-        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
-
-/**
- * 生成一段折線 path 的 data 屬性（不含 `d=`）。
- * @param {Array<Array<number>>} pts 節點座標
- * @returns {string} path data
- */
-function polylineData(pts) {
-    return pts.map((pt, i) => `${i === 0 ? "M" : "L"}${pt[0].toFixed(1)} ${pt[1].toFixed(1)}`).join(" ");
-}
-
-/**
- * 生成遠山層：主稜線 + 副稜 + 雪頂。
- * @param {object} opts 選項
- * @param {number} opts.width  viewBox 寬
- * @param {number} opts.height viewBox 高
- * @param {number} opts.peaks  主峰數量
- * @param {number} opts.seed   亂數種子
- * @param {string} opts.base   山體填色
- * @param {string} opts.snow   雪頂填色
- * @returns {string} SVG group markup
- */
-function buildRidge({ width, height, peaks, seed, base, snow }) {
-    const rnd = mulberry32(seed);
-    const pts = [[0, height]];
-    const step = width / peaks;
-    for (let i = 0; i <= peaks; i += 1) {
-        const x = i * step;
-        const peak = height * (0.18 + rnd() * 0.42);
-        pts.push([x + step * 0.5, peak]);
-        if (i < peaks) pts.push([x + step, height * (0.5 + rnd() * 0.28)]);
-    }
-    pts.push([width, height]);
-    const ridge = polylineData(pts);
-
-    // 雪頂：沿稜線取每個峰頂往下切一小段
-    const caps = [];
-    for (let i = 1; i < pts.length - 2; i += 1) {
-        const pt = pts[i];
-        if (pt[1] > height * 0.52) continue;
-        const span = step * 0.28 * (0.6 + rnd() * 0.6);
-        const drop = height * 0.1 * (0.5 + rnd());
-        caps.push(
-            `<path d="M${(pt[0] - span).toFixed(1)} ${(pt[1] + drop).toFixed(1)}` +
-                ` L${pt[0].toFixed(1)} ${pt[1].toFixed(1)}` +
-                ` L${(pt[0] + span).toFixed(1)} ${(pt[1] + drop * 0.8).toFixed(1)} Z"` +
-                ` fill="${snow}" opacity="0.85"/>`
-        );
-    }
-    return (
-        `<g class="scene-vec scene-vec--ridge">` +
-        `<path d="${ridge}" fill="${base}"/>` +
-        caps.join("") +
-        `</g>`
-    );
-}
-
-/**
- * 生成針葉樹林層。
- * @param {object} opts 選項
- * @param {number} opts.width  viewBox 寬
- * @param {number} opts.height viewBox 高
- * @param {number} opts.count  樹數量
- * @param {number} opts.seed   亂數種子
- * @param {string} opts.base   樹體填色
- * @param {string} opts.snow   雪枝填色
- * @returns {string} SVG group markup
- */
-function buildForest({ width, height, count, seed, base, snow }) {
-    const rnd = mulberry32(seed);
-    const trees = [];
-    for (let i = 0; i < count; i += 1) {
-        const x = (width / count) * (i + 0.5) + (rnd() - 0.5) * (width / count) * 0.7;
-        const th = height * (0.45 + rnd() * 0.45);
-        const ty = height - th;
-        const w = th * 0.34;
-        const tier = (cy, halfW, hh) =>
-            `<path d="M${(x - halfW).toFixed(1)} ${cy.toFixed(1)} L${x.toFixed(1)} ${(cy - hh).toFixed(1)}` +
-            ` L${(x + halfW).toFixed(1)} ${cy.toFixed(1)} Z" fill="${base}"/>`;
-        trees.push(
-            `<g class="scene-vec__tree">` +
-            `<rect x="${(x - w * 0.09).toFixed(1)}" y="${ty.toFixed(1)}" width="${(w * 0.18).toFixed(1)}"` +
-            ` height="${th.toFixed(1)}" fill="${base}"/>` +
-            tier(ty + th * 0.34, w, th * 0.34) +
-            tier(ty + th * 0.62, w * 0.78, th * 0.32) +
-            tier(ty + th * 0.88, w * 0.56, th * 0.3) +
-            `<path d="M${(x - w * 0.34).toFixed(1)} ${(ty + th * 0.34).toFixed(1)}` +
-            ` L${x.toFixed(1)} ${(ty + th * 0.34 - th * 0.34).toFixed(1)}` +
-            ` L${(x + w * 0.34).toFixed(1)} ${(ty + th * 0.34).toFixed(1)} Z"` +
-            ` fill="${snow}" opacity="0.22"/>` +
-            `</g>`
-        );
-    }
-    return `<g class="scene-vec scene-vec--forest">${trees.join("")}</g>`;
-}
-
-/**
- * 生成冰晶層（六角稜柱群）。
- * @param {object} opts 選項
- * @param {number} opts.width  viewBox 寬
- * @param {number} opts.height viewBox 高
- * @param {number} opts.count  晶體數量
- * @param {number} opts.seed   亂數種子
- * @param {string} opts.base   晶體填色
- * @param {string} opts.glow   晶體描邊 / 高光
- * @returns {string} SVG group markup
- */
-function buildCrystal({ width, height, count, seed, base, glow }) {
-    const rnd = mulberry32(seed);
-    const shards = [];
-    for (let i = 0; i < count; i += 1) {
-        const x = rnd() * width;
-        const y = height * (0.2 + rnd() * 0.7);
-        const r = height * (0.05 + rnd() * 0.12);
-        const sides = 6;
-        const rot = rnd() * 60;
-        const pts = [];
-        for (let s = 0; s < sides; s += 1) {
-            const ang = ((rot + (s * 360) / sides) * Math.PI) / 180;
-            pts.push(`${(x + Math.cos(ang) * r).toFixed(1)},${(y + Math.sin(ang) * r).toFixed(1)}`);
-        }
-        shards.push(
-            `<polygon points="${pts.join(" ")}" fill="${base}" opacity="0.55"` +
-            ` stroke="${glow}" stroke-width="${(r * 0.08).toFixed(2)}" stroke-linejoin="round"/>`
-        );
-    }
-    return `<g class="scene-vec scene-vec--crystal">${shards.join("")}</g>`;
-}
 
 /**
  * 包裝成完整 SVG 字串。
@@ -171,7 +33,13 @@ function wrapSvg(inner, width, height, cls) {
 }
 
 /**
- * 天空層：呼吸光暈（極光 / 月暈）。
+ * 天空層：柔和星芒點綴（極輕量，絕不遮擋手繪背景主體）。
+ *
+ * T1：過往此層渲染的是兩個**超大橢圓**（rx 達寬度 34%），在手繪場景圖上
+ * 形成明顯的「灰白大橢圓」生硬亮斑，嚴重損害畫面質感。
+ * 現改為小徑徑、低透明度的星芒點綴（暖光 ＋ 冷光各數顆），
+ * 既保留「夜空有星星」的童話氛圍，又不會蓋住小屋、瀑布與極光。
+ *
  * @param {object} opts 選項
  * @param {number} opts.width
  * @param {number} opts.height
@@ -180,13 +48,62 @@ function wrapSvg(inner, width, height, cls) {
  * @returns {string} SVG 字串
  */
 export function buildAuroraSvg({ width, height, glow, fog }) {
+    // 固定座標（不隨機）→ 每次渲染一致，且刻意避開畫面中央的繪本主體
+    /** @type {Array<[number, number, number]>} */
+    const warmStars = [
+        [0.08, 0.14, 1.5],
+        [0.21, 0.08, 1.1],
+        [0.35, 0.17, 1.3],
+        [0.47, 0.09, 1.0],
+        [0.62, 0.19, 1.4],
+        [0.74, 0.11, 1.1],
+        [0.88, 0.21, 1.5],
+        [0.94, 0.07, 1.0]
+    ];
+    /** @type {Array<[number, number, number]>} */
+    const coolStars = [
+        [0.14, 0.26, 1.0],
+        [0.29, 0.31, 0.9],
+        [0.43, 0.24, 1.1],
+        [0.58, 0.34, 0.9],
+        [0.69, 0.27, 1.0],
+        [0.83, 0.38, 0.9],
+        [0.05, 0.42, 0.9]
+    ];
+
+    /**
+     * 產生一顆四芒星（柔和、不刺眼）。
+     * @param {number} cx 中心 X（viewBox 座標）
+     * @param {number} cy 中心 Y
+     * @param {number} r 半徑
+     * @param {string} color 顏色
+     * @param {number} opacity 透明度
+     * @returns {string}
+     */
+    const star = (cx, cy, r, color, opacity) => {
+        const x = cx * width;
+        const y = cy * height;
+        const arm = r * 3.4;
+        return (
+            `<path class="scene-vec__star" d="M${x.toFixed(1)} ${(y - arm).toFixed(1)}` +
+            ` L${(x + r * 0.7).toFixed(1)} ${(y - r * 0.7).toFixed(1)}` +
+            ` L${(x + arm).toFixed(1)} ${y.toFixed(1)}` +
+            ` L${(x + r * 0.7).toFixed(1)} ${(y + r * 0.7).toFixed(1)}` +
+            ` L${x.toFixed(1)} ${(y + arm).toFixed(1)}` +
+            ` L${(x - r * 0.7).toFixed(1)} ${(y + r * 0.7).toFixed(1)}` +
+            ` L${(x - arm).toFixed(1)} ${y.toFixed(1)}` +
+            ` L${(x - r * 0.7).toFixed(1)} ${(y - r * 0.7).toFixed(1)} Z"` +
+            ` fill="${color}" opacity="${opacity}"/>`
+        );
+    };
+
+    const marks = [
+        ...warmStars.map(([sx, sy, sr]) => star(sx, sy, sr, glow, 0.16)),
+        ...coolStars.map(([sx, sy, sr]) => star(sx, sy, sr, fog, 0.12))
+    ].join("");
+
     return wrapSvg(
-        `<g class="scene-vec__aurora" aria-hidden="true">` +
-        `<ellipse class="scene-vec__aurora-glow" cx="${(width * 0.32).toFixed(0)}" cy="${(height * 0.16).toFixed(0)}"` +
-        ` rx="${(width * 0.34).toFixed(0)}" ry="${(height * 0.13).toFixed(0)}" fill="${glow}" opacity="0.16"/>` +
-        `<ellipse class="scene-vec__aurora-glow" cx="${(width * 0.66).toFixed(0)}" cy="${(height * 0.1).toFixed(0)}"` +
-        ` rx="${(width * 0.26).toFixed(0)}" ry="${(height * 0.1).toFixed(0)}" fill="${fog}" opacity="0.12"/>` +
-        `</g>`,
+        `<g class="scene-vec__stars" aria-hidden="true">${marks}</g>`,
         width,
         height,
         "scene-vectors--sky"
@@ -194,97 +111,29 @@ export function buildAuroraSvg({ width, height, glow, fog }) {
 }
 
 /**
- * 遠山層 SVG。
- * @param {object} opts 選項
- * @param {number} opts.width
- * @param {number} opts.height
- * @param {string} opts.base
- * @param {string} opts.snow
- * @param {number} opts.seed
- * @returns {string} SVG 字串
- */
-export function buildRidgeSvg({ width, height, base, snow, seed }) {
-    return wrapSvg(
-        buildRidge({ width, height, peaks: 5, seed, base, snow }),
-        width,
-        height,
-        "scene-vectors--ridge"
-    );
-}
-
-/**
- * 樹林層 SVG。
- * @param {object} opts 選項
- * @param {number} opts.width
- * @param {number} opts.height
- * @param {string} opts.base
- * @param {string} opts.snow
- * @param {number} opts.seed
- * @returns {string} SVG 字串
- */
-export function buildForestSvg({ width, height, base, snow, seed }) {
-    return wrapSvg(
-        buildForest({ width, height, count: 14, seed, base, snow }),
-        width,
-        height,
-        "scene-vectors--forest"
-    );
-}
-
-/**
- * 冰晶層 SVG。
- * @param {object} opts 選項
- * @param {number} opts.width
- * @param {number} opts.height
- * @param {string} opts.base
- * @param {string} opts.glow
- * @param {number} opts.seed
- * @returns {string} SVG 字串
- */
-export function buildCrystalSvg({ width, height, base, glow, seed }) {
-    return wrapSvg(
-        buildCrystal({ width, height, count: 16, seed, base, glow }),
-        width,
-        height,
-        "scene-vectors--crystal"
-    );
-}
-
-/**
  * 產生某一層的場景向量 SVG。
+ *
+ * T1（視覺工藝重塑）：手繪場景圖已提供完整的山景與樹林，
+ * 因此 ridge / midground 層**不再**注入生硬的大三角形樹林與遠山稜線
+ * （實機截圖顯示這些幾何圖會覆蓋手繪精緻細節）。
+ * 改為回傳空字串（該層由 CSS 的柔和霧氣漸層負責縱深）。
+ *
+ * sky 層則保留極輕量的星芒點綴。
  *
  * @param {object} opts 選項
  * @param {"sky"|"ridge"|"midground"} opts.layer 目標層
  * @param {object} opts.palette 場景色票
  * @param {number} opts.width    viewBox 寬
  * @param {number} opts.height   viewBox 高
- * @param {string} opts.sceneId  場景 ID
  * @returns {string} SVG 字串（空字串代表該層不注入）
  */
-export function buildSceneLayerVector({ layer, palette, width = 1600, height = 600, sceneId = "scene" }) {
-    const ridge = palette.ridge || "#203a43";
-    const mid = palette.midground || "#16294f";
+export function buildSceneLayerVector({ layer, palette, width = 1600, height = 600 }) {
     const glow = palette.glow || "#f1c40f";
     const fog = palette.fog || "#cfe4f2";
-    const seedBase = [...sceneId].reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-    const weather = String(palette.weather || "");
 
     if (layer === "sky") {
         return buildAuroraSvg({ width, height, glow, fog });
     }
-    if (layer === "ridge") {
-        // 極光場景以冰晶取代遠山，避免層次重複
-        if (weather === "aurora") {
-            return buildCrystalSvg({ width, height, base: glow, glow: fog, seed: seedBase + 37 });
-        }
-        return buildRidgeSvg({ width, height, base: ridge, snow: fog, seed: seedBase + 11 });
-    }
-    if (layer === "midground") {
-        if (weather === "mist" || weather === "aurora") {
-            return buildForestSvg({ width, height, base: mid, snow: fog, seed: seedBase + 23 });
-        }
-        return buildForestSvg({ width, height, base: mid, snow: fog, seed: seedBase + 29 });
-    }
-    // foreground 層留給角色與近景，不注入向量裝飾
+    // ridge / midground：交由 CSS 柔和漸層處理，避免幾何樹林覆蓋手繪背景
     return "";
 }

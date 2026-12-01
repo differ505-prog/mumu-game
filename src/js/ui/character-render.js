@@ -13,6 +13,43 @@
 
 import { burst } from "./particles.js";
 import { springBounce } from "./motion.js";
+import { escapeHtml } from "../core/sanitize-html.js";
+
+/**
+ * T3：繪本肖像映射。
+ *
+ * 5 位主角具備高品質手繪／3D 肖像（`assets/art/heroes/*.webp`）：
+ * - `medallion` → 帶背景的手繪肖像（聖誕老人／雪人／馴鹿）
+ *   → 圓形暖金畫框＋柔光陰影＋呼吸浮動。
+ * - `cutout` → 透明去背 3D 恐龍（暴龍／腕龍）
+ *   → 落地陰影（無畫框），僅加暖光背暈。
+ *
+ * 其餘角色（圖鑑 24 隻恐龍）維持既有 `assets/characters/*.svg` 契約，
+ * 僅套用 `.char__art--glow` 暖光背暈。
+ *
+ * @typedef {{ src: string, variant: "medallion"|"cutout" }} HeroPortrait
+ */
+
+/** @type {Readonly<Record<string, HeroPortrait>>} */
+export const HERO_PORTRAITS = Object.freeze({
+    santa: { src: "./assets/art/heroes/santa.webp", variant: "medallion" },
+    snowman: { src: "./assets/art/heroes/snowman.webp", variant: "medallion" },
+    reindeer: { src: "./assets/art/heroes/reindeer.webp", variant: "medallion" },
+    "dino-trex": { src: "./assets/art/heroes/dino-trex.webp", variant: "cutout" },
+    "dino-brachiosaurus": { src: "./assets/art/heroes/dino-brachiosaurus.webp", variant: "cutout" }
+});
+
+/**
+ * 取得角色繪本肖像（若該角色具備）。
+ *
+ * @param {any} character 角色資料
+ * @returns {HeroPortrait|null}
+ */
+export function heroPortrait(character) {
+    const id = String(character?.id || "");
+    if (!id) return null;
+    return HERO_PORTRAITS[id] || null;
+}
 
 /**
  * @typedef {"idle"|"listen"|"happy"|"step"|"hint"|"roar"|"walk"|"hatch"} CharacterMood
@@ -65,7 +102,10 @@ function syncShadowScale(img, shadow) {
 export function renderCharacter(mount, character, mood = "idle") {
     if (!mount || !character) return;
 
-    const art = character.art?.file || "";
+    // T3：優先使用繪本肖像（assets/art/heroes/*.webp），沒有則沿用原始 SVG。
+    const portrait = heroPortrait(character);
+    const art = portrait ? portrait.src : (character.art?.file || "");
+    const alt = character.name?.["zh-TW"] || character.id || "";
     mount.classList.add("char");
     // 只移除既有的 mood class（保留版面定位用的 class）
     for (const cls of Array.from(mount.classList)) {
@@ -73,7 +113,7 @@ export function renderCharacter(mount, character, mood = "idle") {
     }
     mount.classList.add(`char--${mood}`);
     mount.innerHTML = `
-        <img class="char__art" src="${art}" alt="${character.name?.["zh-TW"] || character.id}" />
+        <img class="char__art${portrait ? ` char__art--${portrait.variant}` : " char__art--glow"}" src="${escapeHtml(art)}" alt="${escapeHtml(alt)}" />
         <div class="char__shadow"></div>
     `;
 

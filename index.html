@@ -80,17 +80,20 @@
 
     <!-- 開始畫面 -->
     <div id="start-overlay" class="overlay">
-        <div class="overlay-icon" aria-hidden="true">
-            <svg width="120" height="120" viewBox="0 0 100 100">
-                <circle cx="50" cy="50" r="45" fill="#e74c3c" />
-                <circle cx="50" cy="40" r="20" fill="#f1c40f" />
-                <path d="M30 50 Q50 80 70 50" fill="#ecf0f1" />
-                <circle cx="43" cy="35" r="3" fill="#333" />
-                <circle cx="57" cy="35" r="3" fill="#333" />
-                <circle cx="50" cy="42" r="4" fill="#e74c3c" opacity="0.5" />
-                <path d="M20 30 Q50 5 80 30" fill="#e74c3c" stroke="white" stroke-width="5" />
-                <circle cx="80" cy="30" r="8" fill="white" />
-            </svg>
+        <!--
+            T3：改用繪本肖像（assets/art/heroes/santa.webp）圓形暖金相框，
+            取代原本的陽春幾何 SVG 聖誕老人。
+        -->
+        <div class="overlay-icon overlay-icon--medallion" aria-hidden="true">
+            <span class="overlay-icon__glow"></span>
+            <img
+                class="overlay-icon__art"
+                src="./assets/art/heroes/santa.webp"
+                alt=""
+                width="180"
+                height="180"
+                decoding="async"
+            />
         </div>
         <h1>聖誕小幫手</h1>
         <p>Santa's Little Helper</p>

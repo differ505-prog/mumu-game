@@ -102,251 +102,154 @@ body {
     will-change: transform;
 }
 
+/*
+ * T1（視覺工藝重塑）：sky 層改以**真實手繪繪本場景圖**為全幅背景。
+ *
+ * - 背景圖由 `parallax.js` 的 applyTheme() 以 `--scene-art` 注入
+ *   （6 張本地素材：./assets/scenes/<theme>.webp，嚴禁外部 CDN）
+ * - `background-size: cover` ＋ `background-position: center bottom`
+ *   → 繪本構圖的主體（小屋／瀑布／極光）恆常落在畫面下方
+ * - 疊加**柔和漸層遮罩**：頂部加深以確保 HUD 文字對比度 >= 4.5:1，
+ *   底部加深以確保角色與卡片文字可讀
+ */
 .scene__layer[data-layer="sky"] {
-    background:
-        radial-gradient(ellipse at 50% 110%, var(--scene-glow, var(--c-night-700)) 0%, transparent 55%),
-        radial-gradient(ellipse at 50% 115%, var(--c-night-700) 0%, var(--c-night-900) 62%);
+    background-image:
+        linear-gradient(
+            180deg,
+            color-mix(in srgb, var(--scene-sky, #0a1a3c) 82%, transparent) 0%,
+            color-mix(in srgb, var(--scene-sky, #0a1a3c) 34%, transparent) 22%,
+            transparent 46%,
+            color-mix(in srgb, var(--scene-sky, #0a1a3c) 18%, transparent) 72%,
+            color-mix(in srgb, var(--scene-sky, #0a1a3c) 62%, transparent) 100%
+        ),
+        var(--scene-art, url("../../assets/scenes/christmas.webp"));
+    background-size: cover;
+    background-position: center bottom;
+    background-repeat: no-repeat;
 }
 
-/* 遠山稜線 — 剪影 + clip-path 稜線形狀 */
+/*
+ * 遠山稜線 —— 手繪背景已含完整山景，此層僅保留**極輕量**的
+ * 空氣透視（避免二次剪影蓋住繪本細節）。
+ * 原本的 clip-path 稜線與生硬多邊形已移除（T1）。
+ */
 .scene__layer[data-layer="ridge"] {
     z-index: calc(var(--z-scene) + 1);
     background: linear-gradient(
         180deg,
-        color-mix(in srgb, var(--scene-ridge, #203a43) 88%, transparent) 0%,
-        var(--scene-ridge, #203a43) 45%,
-        color-mix(in srgb, var(--scene-ridge, #203a43) 72%, var(--scene-fog, #cfe4f2)) 100%
+        transparent 0%,
+        transparent 62%,
+        color-mix(in srgb, var(--scene-fog, #cfe4f2) 7%, transparent) 100%
     );
-    clip-path: polygon(
-        0% 68%, 8% 58%, 16% 63%, 25% 48%, 34% 56%, 43% 44%,
-        52% 52%, 61% 40%, 70% 50%, 79% 46%, 88% 56%, 96% 50%, 100% 55%,
-        100% 100%, 0% 100%
-    );
-    opacity: 0.92;
+    opacity: 0.9;
 }
 
-/* 中景 — 斑點紋理 + 漸層 */
+/*
+ * 中景 —— 僅保留柔和霧氣，營造縱深而不遮擋繪本主體。
+ * 原本的斑點紋理與硬邊漸層已移除（T1）。
+ */
 .scene__layer[data-layer="midground"] {
     z-index: calc(var(--z-scene) + 2);
     background:
-        radial-gradient(circle at 12% 78%, color-mix(in srgb, var(--scene-fog, #cfe4f2) 26%, transparent) 0 2.2%, transparent 2.6%),
-        radial-gradient(circle at 28% 84%, color-mix(in srgb, var(--scene-fog, #cfe4f2) 20%, transparent) 0 1.8%, transparent 2.2%),
-        radial-gradient(circle at 46% 80%, color-mix(in srgb, var(--scene-fog, #cfe4f2) 24%, transparent) 0 2.4%, transparent 2.8%),
-        radial-gradient(circle at 64% 86%, color-mix(in srgb, var(--scene-fog, #cfe4f2) 18%, transparent) 0 1.6%, transparent 2%),
-        radial-gradient(circle at 82% 78%, color-mix(in srgb, var(--scene-fog, #cfe4f2) 22%, transparent) 0 2%, transparent 2.4%),
         linear-gradient(
             180deg,
-            transparent 52%,
-            color-mix(in srgb, var(--scene-midground, #16294f) 82%, transparent) 74%,
-            var(--scene-midground, #16294f) 100%
+            transparent 58%,
+            color-mix(in srgb, var(--scene-fog, #cfe4f2) 6%, transparent) 78%,
+            color-mix(in srgb, var(--scene-midground, #16294f) 22%, transparent) 100%
         );
 }
 
-/* 近景 — 最深，壓住畫面底部 */
+/* 近景 —— 最深，壓住畫面底部 */
 .scene__layer[data-layer="foreground"] {
     z-index: calc(var(--z-scene) + 3);
-    background:
-        radial-gradient(ellipse 42% 60% at 18% 104%, var(--scene-foreground, #0a1a3c) 0 70%, transparent 72%),
-        radial-gradient(ellipse 50% 66% at 52% 106%, var(--scene-foreground, #0a1a3c) 0 70%, transparent 72%),
-        radial-gradient(ellipse 44% 58% at 86% 104%, var(--scene-foreground, #0a1a3c) 0 70%, transparent 72%),
-        linear-gradient(
-            180deg,
-            transparent 76%,
-            color-mix(in srgb, var(--scene-foreground, #0a1a3c) 88%, transparent) 88%,
-            var(--scene-foreground, #0a1a3c) 100%
-        );
+    background: linear-gradient(
+        180deg,
+        transparent 80%,
+        color-mix(in srgb, var(--scene-foreground, #0a1a3c) 70%, transparent) 92%,
+        color-mix(in srgb, var(--scene-foreground, #0a1a3c) 88%, transparent) 100%
+    );
 }
 
 .scene__layer[data-layer="character"] {
     z-index: var(--z-character);
 }
 
-/* ---------- Step 120：六場景視覺可辨識 ---------- */
+/* ---------- T1：六場景視覺可辨識（手繪繪本場景） ---------- */
 /*
- * 每個場景在 ridge / midground / character 三層各有**不同的剪影形狀**、
- * **不同的漸層角度**與**不同的紋理** —— 只靠換色不足以讓孩子辨識場景。
- * 所有色值一律走 --scene-* 變數，不硬編碼色碼。
- * 不得使用圖片檔（維持離線體積）。
+ * T1（視覺工藝重塑）：六個章節場景改以**真實手繪繪本場景圖**辨識
+ * （./assets/scenes/<theme>.webp，由 applyTheme() 注入 --scene-art）。
+ *
+ * 過往每個場景靠「不同 clip-path 剪影 ＋ 不同漸層角度」來區分，
+ * 實機截圖顯示結果像生硬三角形稜線與灰白橢圓，反而遮住了精緻的
+ * 手繪小屋、瀑布與極光 —— 現已全數移除。
+ *
+ * 新的場景差異化策略（保持輕量、不遮擋繪本主體）：
+ *   1. 底層手繪場景圖本身即為最強的場景辨識訊號
+ *   2. 各場景僅在**角色層**加上極輕量的暖光暈（opacity <= 0.16）
+ *      與**天空層**的色調微調，營造冷暖差異
+ *   3. 所有色值一律走 --scene-* 變數，不硬編碼色碼
  */
 
-/* ① 北極聖誕：尖塔狀聖誕樹剪影 + 星光斑點 */
-.scene[data-theme="christmas"] .scene__layer[data-layer="ridge"] {
-    clip-path: polygon(
-        0% 72%, 6% 64%, 10% 70%, 14% 58%, 18% 66%, 24% 54%, 30% 64%,
-        36% 56%, 44% 66%, 52% 58%, 60% 68%, 68% 60%, 76% 70%, 84% 62%,
-        92% 70%, 100% 64%, 100% 100%, 0% 100%
-    );
-}
-.scene[data-theme="christmas"] .scene__layer[data-layer="midground"] {
-    background:
-        radial-gradient(circle at 14% 70%, var(--scene-glow) 0 1.4%, transparent 1.8%),
-        radial-gradient(circle at 32% 62%, var(--scene-glow) 0 1%, transparent 1.4%),
-        radial-gradient(circle at 52% 74%, var(--scene-glow) 0 1.6%, transparent 2%),
-        radial-gradient(circle at 72% 64%, var(--scene-glow) 0 1.2%, transparent 1.6%),
-        radial-gradient(circle at 88% 72%, var(--scene-glow) 0 1.4%, transparent 1.8%),
-        linear-gradient(165deg, transparent 48%, var(--scene-midground) 78%);
-}
+/* ① 北極聖誕：暖金光暈（聖誕夜溫暖感） */
 .scene[data-theme="christmas"] .scene__layer[data-layer="character"] {
-    background:
-        conic-gradient(from 200deg at 50% 100%, transparent 0deg, var(--scene-fog) 40deg, transparent 80deg),
-        conic-gradient(from 340deg at 50% 100%, transparent 0deg, var(--scene-fog) 40deg, transparent 80deg),
-        conic-gradient(from 90deg at 50% 100%, transparent 0deg, var(--scene-fog) 40deg, transparent 80deg),
-        linear-gradient(0deg, var(--scene-ridge) 0 26%, transparent 26%);
-    clip-path: polygon(
-        0% 100%, 6% 100%, 9% 74%, 12% 100%, 30% 100%, 33% 62%, 36% 100%,
-        64% 100%, 67% 58%, 70% 100%, 88% 100%, 91% 70%, 94% 100%, 100% 100%,
-        100% 74%, 50% 74%, 0% 74%
+    background: radial-gradient(
+        ellipse 62% 30% at 50% 104%,
+        color-mix(in srgb, var(--scene-glow) 16%, transparent) 0%,
+        transparent 72%
     );
-    opacity: 0.5;
 }
 
-/* ② 恐龍谷：圓弧蕨葉剪影 + 葉脈斑點 */
-.scene[data-theme="valley"] .scene__layer[data-layer="ridge"] {
-    clip-path: polygon(
-        0% 62%, 14% 50%, 28% 58%, 42% 44%, 56% 54%, 70% 46%, 84% 56%, 100% 48%,
-        100% 100%, 0% 100%
-    );
-}
-.scene[data-theme="valley"] .scene__layer[data-layer="midground"] {
-    background:
-        radial-gradient(ellipse 12% 5% at 20% 74%, var(--scene-fog) 0 60%, transparent 62%),
-        radial-gradient(ellipse 10% 4% at 44% 80%, var(--scene-fog) 0 60%, transparent 62%),
-        radial-gradient(ellipse 13% 5% at 68% 72%, var(--scene-fog) 0 60%, transparent 62%),
-        radial-gradient(ellipse 9% 4% at 88% 82%, var(--scene-fog) 0 60%, transparent 62%),
-        linear-gradient(195deg, transparent 44%, var(--scene-midground) 76%);
-}
+/* ② 恐龍谷：柔綠暈（恐龍谷的溫暖草地反光） */
 .scene[data-theme="valley"] .scene__layer[data-layer="character"] {
-    background:
-        radial-gradient(ellipse 8% 22% at 22% 100%, var(--scene-fog) 0 62%, transparent 64%),
-        radial-gradient(ellipse 7% 18% at 34% 100%, var(--scene-fog) 0 62%, transparent 64%),
-        radial-gradient(ellipse 9% 26% at 50% 100%, var(--scene-fog) 0 62%, transparent 64%),
-        radial-gradient(ellipse 7% 20% at 66% 100%, var(--scene-fog) 0 62%, transparent 64%),
-        radial-gradient(ellipse 8% 24% at 80% 100%, var(--scene-fog) 0 62%, transparent 64%),
-        linear-gradient(0deg, var(--scene-ridge) 0 20%, transparent 20%);
-    clip-path: polygon(
-        0% 100%, 100% 100%, 100% 68%, 88% 78%, 76% 66%, 64% 76%, 52% 64%,
-        40% 74%, 28% 62%, 16% 72%, 0% 62%
+    background: radial-gradient(
+        ellipse 66% 28% at 50% 104%,
+        color-mix(in srgb, var(--scene-glow) 14%, transparent) 0%,
+        transparent 72%
     );
-    opacity: 0.42;
 }
 
-/* ③ 語言之森：垂直樹幹剪影 + 葉隙光斑 */
-.scene[data-theme="forest"] .scene__layer[data-layer="ridge"] {
-    clip-path: polygon(
-        0% 56%, 9% 60%, 17% 52%, 26% 58%, 34% 50%, 44% 56%, 52% 48%,
-        61% 55%, 69% 47%, 78% 54%, 87% 49%, 100% 55%, 100% 100%, 0% 100%
-    );
-}
-.scene[data-theme="forest"] .scene__layer[data-layer="midground"] {
-    background:
-        radial-gradient(circle at 8% 66%, var(--scene-glow) 0 2.2%, transparent 2.6%),
-        radial-gradient(circle at 38% 72%, var(--scene-glow) 0 1.8%, transparent 2.2%),
-        radial-gradient(circle at 62% 64%, var(--scene-glow) 0 2%, transparent 2.4%),
-        radial-gradient(circle at 92% 70%, var(--scene-glow) 0 1.6%, transparent 2%),
-        linear-gradient(180deg, transparent 40%, var(--scene-midground) 72%);
-}
+/* ③ 語言之森：微光霧（森林深處的柔和散射） */
 .scene[data-theme="forest"] .scene__layer[data-layer="character"] {
-    background:
-        linear-gradient(90deg, transparent 4%, var(--scene-fog) 4% 7%, transparent 7%),
-        linear-gradient(90deg, transparent 26%, var(--scene-fog) 26% 28.5%, transparent 28.5%),
-        linear-gradient(90deg, transparent 55%, var(--scene-fog) 55% 58%, transparent 58%),
-        linear-gradient(90deg, transparent 79%, var(--scene-fog) 79% 81.5%, transparent 81.5%),
-        linear-gradient(0deg, var(--scene-ridge) 0 18%, transparent 18%);
-    clip-path: polygon(
-        0% 100%, 100% 100%, 100% 52%, 88% 62%, 78% 50%, 66% 60%, 54% 48%,
-        44% 58%, 32% 46%, 20% 56%, 0% 46%
+    background: radial-gradient(
+        ellipse 60% 26% at 50% 102%,
+        color-mix(in srgb, var(--scene-glow) 13%, transparent) 0%,
+        transparent 74%
     );
-    opacity: 0.46;
 }
 
-/* ④ 冰原與深海：稜角冰稜剪影 + 冰晶光點 */
-.scene[data-theme="ice-age"] .scene__layer[data-layer="ridge"] {
-    clip-path: polygon(
-        0% 66%, 7% 40%, 13% 62%, 21% 34%, 28% 60%, 37% 42%, 45% 58%,
-        54% 30%, 62% 56%, 71% 44%, 80% 60%, 89% 38%, 96% 58%, 100% 50%,
-        100% 100%, 0% 100%
-    );
-}
-.scene[data-theme="ice-age"] .scene__layer[data-layer="midground"] {
-    background:
-        radial-gradient(circle at 18% 58%, var(--scene-glow) 0 1.2%, transparent 1.6%),
-        radial-gradient(circle at 46% 50%, var(--scene-glow) 0 1%, transparent 1.4%),
-        radial-gradient(circle at 74% 56%, var(--scene-glow) 0 1.4%, transparent 1.8%),
-        radial-gradient(circle at 90% 48%, var(--scene-glow) 0 1%, transparent 1.4%),
-        linear-gradient(210deg, transparent 46%, var(--scene-midground) 80%);
-}
+/* ④ 冰原與深海：冷藍反光 */
 .scene[data-theme="ice-age"] .scene__layer[data-layer="character"] {
-    background:
-        conic-gradient(from 160deg at 18% 100%, transparent 0deg, var(--scene-fog) 34deg, transparent 68deg),
-        conic-gradient(from 300deg at 46% 100%, transparent 0deg, var(--scene-fog) 34deg, transparent 68deg),
-        conic-gradient(from 80deg at 76% 100%, transparent 0deg, var(--scene-fog) 34deg, transparent 68deg),
-        linear-gradient(0deg, var(--scene-ridge) 0 22%, transparent 22%);
-    clip-path: polygon(
-        0% 100%, 8% 44%, 14% 100%, 30% 100%, 38% 52%, 45% 100%,
-        62% 100%, 68% 40%, 74% 100%, 100% 100%, 100% 68%, 0% 68%
+    background: radial-gradient(
+        ellipse 64% 26% at 50% 104%,
+        color-mix(in srgb, var(--scene-glow) 15%, transparent) 0%,
+        transparent 74%
     );
-    opacity: 0.44;
 }
 
-/* ⑤ 冰原聖誕夜：圓頂雪丘 + 冷光星點 */
-.scene[data-theme="ice-age-christmas"] .scene__layer[data-layer="ridge"] {
-    clip-path: polygon(
-        0% 74%, 16% 62%, 30% 68%, 44% 58%, 58% 66%, 72% 60%, 86% 70%, 100% 64%,
-        100% 100%, 0% 100%
-    );
-}
-.scene[data-theme="ice-age-christmas"] .scene__layer[data-layer="midground"] {
-    background:
-        radial-gradient(circle at 22% 56%, var(--scene-glow) 0 1.6%, transparent 2%),
-        radial-gradient(circle at 50% 50%, var(--scene-glow) 0 1.2%, transparent 1.6%),
-        radial-gradient(circle at 78% 54%, var(--scene-glow) 0 1.4%, transparent 1.8%),
-        linear-gradient(145deg, transparent 42%, var(--scene-midground) 78%);
-}
+/* ⑤ 冰原聖誕夜：淡紫暖光 */
 .scene[data-theme="ice-age-christmas"] .scene__layer[data-layer="character"] {
-    background:
-        conic-gradient(from 240deg at 30% 100%, transparent 0deg, var(--scene-fog) 30deg, transparent 60deg),
-        conic-gradient(from 20deg at 68% 100%, transparent 0deg, var(--scene-fog) 30deg, transparent 60deg),
-        linear-gradient(0deg, var(--scene-ridge) 0 16%, transparent 16%);
-    clip-path: polygon(
-        0% 100%, 10% 62%, 18% 100%, 34% 100%, 42% 56%, 50% 100%,
-        66% 100%, 74% 60%, 82% 100%, 100% 100%, 100% 74%, 0% 74%
+    background: radial-gradient(
+        ellipse 58% 24% at 50% 104%,
+        color-mix(in srgb, var(--scene-glow) 14%, transparent) 0%,
+        transparent 74%
     );
-    opacity: 0.4;
 }
 
-/* ⑥ 北方之夜：極光帶 + 遠山脊 */
-.scene[data-theme="north"] .scene__layer[data-layer="ridge"] {
-    clip-path: polygon(
-        0% 70%, 12% 56%, 24% 64%, 36% 52%, 48% 60%, 60% 50%, 72% 58%,
-        84% 54%, 100% 62%, 100% 100%, 0% 100%
-    );
-}
-.scene[data-theme="north"] .scene__layer[data-layer="midground"] {
-    background:
-        linear-gradient(105deg, transparent 12%, color-mix(in srgb, var(--scene-glow) 26%, transparent) 26%, transparent 40%),
-        linear-gradient(75deg, transparent 46%, color-mix(in srgb, var(--scene-glow) 20%, transparent) 60%, transparent 74%),
-        radial-gradient(circle at 30% 24%, var(--scene-glow) 0 1%, transparent 1.4%),
-        radial-gradient(circle at 70% 18%, var(--scene-glow) 0 1.2%, transparent 1.6%),
-        linear-gradient(180deg, transparent 52%, var(--scene-midground) 82%);
-}
+/* ⑥ 北方之夜：極光微暈 */
 .scene[data-theme="north"] .scene__layer[data-layer="character"] {
-    background:
-        conic-gradient(from 190deg at 24% 100%, transparent 0deg, var(--scene-fog) 26deg, transparent 52deg),
-        conic-gradient(from 350deg at 54% 100%, transparent 0deg, var(--scene-fog) 26deg, transparent 52deg),
-        conic-gradient(from 90deg at 82% 100%, transparent 0deg, var(--scene-fog) 26deg, transparent 52deg),
-        linear-gradient(0deg, var(--scene-ridge) 0 14%, transparent 14%);
-    clip-path: polygon(
-        0% 100%, 12% 70%, 24% 100%, 40% 100%, 50% 66%, 60% 100%,
-        76% 100%, 86% 68%, 100% 100%, 100% 76%, 0% 76%
+    background: radial-gradient(
+        ellipse 62% 28% at 50% 102%,
+        color-mix(in srgb, var(--scene-glow) 16%, transparent) 0%,
+        transparent 72%
     );
-    opacity: 0.38;
 }
 
-/* ---------- A2：純向量場景裝飾層 ---------- */
+/* ---------- T1：輕量星芒點綴層 ---------- */
 /*
- * sky / ridge / midground 三層會被 scene-vectors.js 注入程序化 SVG
- * （極光呼吸光暈、遠山稜線、針葉樹林、冰晶）。
- * 100% 向量 → 離線體積近乎為零、任何螢幕皆銳利、可依 palette 即時著色。
+ * T1：sky 層改由 scene-vectors.js 注入**極輕量星芒**（小四芒星）。
+ * 過往的極光呼吸橢圓與遠山稜線／針葉樹林已移除 ——
+ * 它們在手繪繪本背景上形成生硬的「灰白大橢圓」與「硬邊三角樹林」，
+ * 嚴重蓋住精緻的手繪小屋、瀑布與極光。
  */
 .scene-vectors {
     position: absolute;
@@ -361,77 +264,49 @@ body {
     opacity: 0.9;
 }
 
-/* 遠山稜線壓在 clip-path 山體之上，增加層次與細節 */
-.scene-vectors--ridge {
-    opacity: 0.55;
-}
-
-/* 樹林層位於中景上方，底部與地面融合 */
-.scene-vectors--forest {
-    opacity: 0.7;
-}
-
-/* 冰晶層：微幅漂浮 */
-.scene-vectors--crystal {
-    opacity: 0.6;
-}
-
 /*
- * A2：極光呼吸動畫（8s 循環，位移 + 縮放 + 透明度）。
- * prefers-reduced-motion 會在下方關閉動態。
+ * 星芒呼吸閃爍（9s 循環）——
+ * 只做透明度變化，不做位移，避免畫面「游移」。
  */
-@keyframes scene-aurora-breathe {
+@keyframes scene-star-twinkle {
     0%,
     100% {
-        opacity: 0.16;
-        transform: scale(1) translateY(0);
+        opacity: 0.14;
     }
     50% {
-        opacity: 0.34;
-        transform: scale(1.06) translateY(-1.2%);
+        opacity: 0.32;
     }
 }
 
-.scene-vec__aurora-glow {
+.scene-vec__star {
     transform-origin: 50% 50%;
     transform-box: fill-box;
-    animation: scene-aurora-breathe 8s ease-in-out infinite;
+    animation: scene-star-twinkle 9s ease-in-out infinite;
 }
 
-.scene-vec__aurora-glow:nth-child(2) {
+/* 交錯閃爍，避免所有星星同步呼吸 */
+.scene-vec__star:nth-of-type(3n) {
     animation-duration: 11s;
-    animation-delay: -3s;
+    animation-delay: -2.4s;
 }
 
-/* 冰晶微幅漂浮，增強「活著的場景」感受 */
-@keyframes scene-crystal-float {
-    0%,
-    100% {
-        transform: translateY(0);
-    }
-    50% {
-        transform: translateY(-8px);
-    }
+.scene-vec__star:nth-of-type(4n) {
+    animation-duration: 13s;
+    animation-delay: -5.1s;
 }
 
-.scene-vectors--crystal .scene-vec--crystal polygon {
-    transform-box: fill-box;
-    transform-origin: 50% 50%;
-    animation: scene-crystal-float 6s ease-in-out infinite;
-}
-
-/* 尊重減少動態偏好：層面仍可見，只是不做位移 */
+/* 尊重減少動態偏好：層面仍可見，只是不做閃爍 */
 @media (prefers-reduced-motion: reduce) {
     .scene__layer {
         transform: none !important;
     }
 
-    .scene-vec__aurora-glow,
-    .scene-vectors--crystal .scene-vec--crystal polygon {
+    .scene-vec__star {
         animation: none !important;
         opacity: 0.22;
     }
 }
+
 
 #game-container {
     position: relative;
@@ -622,10 +497,25 @@ body[data-app-phase="play"] {
     left: 50%;
     transform: translateX(-50%);
     z-index: 3;
-    font-size: var(--fs-lg);
+    max-width: min(560px, 86vw);
+    padding: var(--s-1) var(--s-3);
+    font-size: var(--fs-md);
     color: var(--text-primary);
-    text-shadow: 0 2px 6px rgba(0, 0, 0, .7);
+    background: color-mix(in srgb, var(--bg-elevated) 78%, transparent);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--r-full);
+    box-shadow: var(--mat-border-light), 0 4px 14px rgba(0, 0, 0, .25);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    text-align: center;
     pointer-events: none;
+    transition: opacity var(--t-base) var(--e-standard);
+}
+
+/* T4.1：沒有狀態文字時收起（不留空殼）；不得與氣泡重複顯示 prompt。 */
+#status-text:empty,
+#status-text.is-muted {
+    opacity: 0;
 }
 
 
@@ -639,13 +529,35 @@ body[data-app-phase="play"] {
     color: var(--text-muted);
 }
 
+/*
+ * T4.2：模式標籤（原本裸露在左緣的漂浮灰字「小耳朵任務」）
+ * 收進有容器感的圓角半透明膠囊 —— 具清晰對比度與底色，
+ * 不再是無容器、無背景的漂浮灰字。
+ */
 #mode-indicator {
     position: absolute;
     bottom: var(--s-4);
     left: var(--s-4);
     z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    max-width: min(46vw, 320px);
+    padding: var(--s-2) var(--s-3);
     font-size: var(--fs-sm);
-    color: var(--text-muted);
+    line-height: 1.35;
+    color: var(--text-primary);
+    background: color-mix(in srgb, var(--bg-elevated) 82%, transparent);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--r-full);
+    box-shadow: var(--mat-border-light), 0 4px 14px rgba(0, 0, 0, .28);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    text-shadow: none;
+    pointer-events: none;
+}
+
+#mode-indicator:empty {
+    display: none;
 }
 
 /* 回合訊號燈 */

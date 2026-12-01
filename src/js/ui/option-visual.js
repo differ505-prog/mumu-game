@@ -1,5 +1,5 @@
 /**
- * 選項視覺描述（P4：1:1 色彩＋幾何序號徽章）。
+ * 選項視覺描述（T2：3D 繪本立體卡牌）。
  *
  * 舊實作有兩個獨立且互不知情的來源：
  *   1. 答案鈕（main.js）以**索引**取 OPTION_GLYPHS[i % n] —— 因此
@@ -8,17 +8,34 @@
  *
  * 兩者對同一題會畫出不同的東西，幼兒無法把「看到的圖」對到「該按的鈕」。
  *
- * P4（本模組為唯一事實來源）：
- *   - **序號徽章**一律由 `describeOptions()` 產生：每個序號對應固定的
- *     「色彩 ＋ 幾何形狀」組合（1 暖金圓、2 藍綠菱形、3 珊瑚六邊形…），
- *     共 8 種高對比組合，**與選項內容無關**（不猜測動物的形狀），
- *     因此不會出現「動物配聖誕樹」這類錯亂剪影。
- *   - 色彩與形狀**同時**渲染於答案鈕（`.option-btn`）與視覺圖卡
- *     （`#visual-fallback`），幼兒只要比對「顏色 ＋ 形狀」即可 1:1 對位。
- *   - 徽章指派只依賴「序號」而非陣列順序 —— 同一題在兩處必定完全一致。
+ * T2（視覺工藝重塑）：本模組為唯一事實來源，並且——
+ *   - **24 隻動物自動對應真實 3D 透明去背圖**
+ *     （`./assets/items/animals/<id>.webp`，與 content/items.json 的
+ *     `animals` 軸 24 個 id 完全一致）
+ *   - **嚴禁重複畫兩次幾何圖形**：當選項具有真實圖片時，卡片主體
+ *     只渲染一張清晰的 `<img class="option-art">`（高 >= 64px），
+ *     **不再**畫中央空心圓／菱形／六角形
+ *   - 序號徽章改為**左上角精巧圓形序號徽章**（1／2／3），
+ *     色彩與形狀仍由序號唯一決定（維持 1:1 視覺配對）
+ *   - 文字以**底部清晰中文大字**呈現
  *
  * 零 Emoji 原則：所有徽章皆為內嵌 SVG（currentColor）。
  */
+
+/**
+ * 24 隻動物的本地 3D 透明去背圖路徑。
+ *
+ * 與 content/items.json → `animals` 軸的 id 一一對應
+ * （crab／fish／bird／cat／dog／rabbit／panda／frog／elephant／lion／
+ *   tiger／monkey／pig／cow／sheep／horse／duck／chicken／goat／
+ *   sheep2／horse2／fox／owl／bear）。
+ * @type {ReadonlySet<string>}
+ */
+export const ANIMAL_IDS = new Set([
+    "crab", "fish", "bird", "cat", "dog", "rabbit", "panda", "frog",
+    "elephant", "lion", "tiger", "monkey", "pig", "cow", "sheep", "horse",
+    "duck", "chicken", "goat", "sheep2", "horse2", "fox", "owl", "bear"
+]);
 
 /**
  * 序號徽章的幾何形狀（viewBox 0 0 40 40，中心 20,20）。
@@ -31,7 +48,7 @@ export const BADGE_SHAPES = [
     '<circle cx="20" cy="20" r="14" fill="none" stroke="currentColor" stroke-width="3"/>',
     // ② 菱形
     '<path d="M20 5 35 20 20 35 5 20Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>',
-    // ③ 六邊形
+    // ③ 六角形
     '<path d="M20 5 33 12.5 33 27.5 20 35 7 27.5 7 12.5Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>',
     // ④ 方形
     '<rect x="6" y="6" width="28" height="28" rx="3" fill="none" stroke="currentColor" stroke-width="3"/>',
@@ -87,7 +104,7 @@ export function badgeColor(index) {
 }
 
 /**
- * 序號徽章的完整 HTML（序號文字 ＋ 幾何形狀）。
+ * 序號徽章的完整 HTML（左上角精巧圓形序號徽章 ＋ 數字）。
  *
  * 序號文字與幾何形狀**同時**出現，色彩與形狀皆由序號唯一決定 ——
  * 因此答案鈕與視覺圖卡必定 1:1 對應，且不會出現內容錯配。
@@ -122,6 +139,26 @@ export function glyphIndexFor(id) {
 }
 
 /**
+ * 取得選項的真實 3D 圖片路徑。
+ *
+ * 優先序：
+ *   1. 選項自帶的 `image`（內容資料已指定圖片時）
+ *   2. 動物 id 自動對應 `./assets/items/animals/<id>.webp`
+ *
+ * @param {string} id 選項 id
+ * @param {string} [image] 選項自帶的圖片路徑
+ * @returns {string} 圖片路徑（空字串代表無圖）
+ */
+export function optionArtPath(id, image) {
+    const explicit = typeof image === "string" ? image.trim() : "";
+    if (explicit) return explicit;
+
+    const key = String(id ?? "");
+    if (!ANIMAL_IDS.has(key)) return "";
+    return `./assets/items/animals/${key}.webp`;
+}
+
+/**
  * 選項的統一視覺描述（答案鈕與視覺圖卡共用）。
  *
  * @typedef {{
@@ -150,9 +187,10 @@ export function describeOptions(options) {
 
     return list.map((/** @type {any} */ o, /** @type {number} */ i) => {
         const id = String(o?.id ?? i);
-        const image = typeof o?.image === "string" ? o.image : "";
         const label = typeof o?.label === "string" ? o.label : "";
         const no = i + 1;
+        // T2：動物 id 自動對應 3D 去背圖（無圖選項才留空）
+        const image = optionArtPath(id, typeof o?.image === "string" ? o.image : "");
         return {
             no,
             id,

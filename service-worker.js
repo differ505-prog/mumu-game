@@ -2,13 +2,13 @@
  * 離線優先 Service Worker。
  *
  * - install：逐一快取 PRECACHE（單檔失敗不致整批失敗）
- * - activate：清除非 mumu-v6 快取
+ * - activate：清除非 mumu-v7 快取
  * - fetch：導覽請求 network-first（失敗回退 ./index.html）；
  *   樣式／腳本（.css／.js）network-first（失敗回退快取）；
  *   其餘資源 cache-first 並背景更新
  */
 
-const CACHE_NAME = "mumu-v6";
+const CACHE_NAME = "mumu-v7";
 
 /** 預快取清單（Step 129：與磁碟實際檔案完全一致）。 */
 const PRECACHE = [
@@ -18,6 +18,50 @@ const PRECACHE = [
     "./icon-192.png",
     "./icon-512.png",
     "./icon-1024.png",
+    /*
+     * T7：手繪繪本場景背景（6 張）—— 全幅場景層的唯一素材來源。
+     */
+    "./assets/scenes/christmas.webp",
+    "./assets/scenes/forest.webp",
+    "./assets/scenes/ice-age-christmas.webp",
+    "./assets/scenes/ice-age.webp",
+    "./assets/scenes/north.webp",
+    "./assets/scenes/valley.webp",
+    /*
+     * T7：3D 可愛動物去背圖（24 種）—— 回合答案卡與視覺輔助圖卡共用。
+     */
+    "./assets/items/animals/bear.webp",
+    "./assets/items/animals/bird.webp",
+    "./assets/items/animals/cat.webp",
+    "./assets/items/animals/chicken.webp",
+    "./assets/items/animals/cow.webp",
+    "./assets/items/animals/crab.webp",
+    "./assets/items/animals/dog.webp",
+    "./assets/items/animals/duck.webp",
+    "./assets/items/animals/elephant.webp",
+    "./assets/items/animals/fish.webp",
+    "./assets/items/animals/fox.webp",
+    "./assets/items/animals/frog.webp",
+    "./assets/items/animals/goat.webp",
+    "./assets/items/animals/horse.webp",
+    "./assets/items/animals/horse2.webp",
+    "./assets/items/animals/lion.webp",
+    "./assets/items/animals/monkey.webp",
+    "./assets/items/animals/owl.webp",
+    "./assets/items/animals/panda.webp",
+    "./assets/items/animals/pig.webp",
+    "./assets/items/animals/rabbit.webp",
+    "./assets/items/animals/sheep.webp",
+    "./assets/items/animals/sheep2.webp",
+    "./assets/items/animals/tiger.webp",
+    /*
+     * T7：主角繪本／3D 肖像（5 位）—— 開始畫面、角色選擇與遊玩主角。
+     */
+    "./assets/art/heroes/dino-brachiosaurus.webp",
+    "./assets/art/heroes/dino-trex.webp",
+    "./assets/art/heroes/reindeer.webp",
+    "./assets/art/heroes/santa.webp",
+    "./assets/art/heroes/snowman.webp",
     "./assets/characters/dino-allosaurus-walk-1.svg",
     "./assets/characters/dino-allosaurus-walk-2.svg",
     "./assets/characters/dino-allosaurus-walk-3.svg",
@@ -226,11 +270,13 @@ const PRECACHE = [
     "./src/js/core/dex.js",
     "./src/js/core/entitlements.js",
     "./src/js/core/events.js",
+    "./src/js/core/input-validate.js",
     "./src/js/core/mastery.js",
     "./src/js/core/parental-gate.js",
     "./src/js/core/performance.js",
     "./src/js/core/progress.js",
     "./src/js/core/referral.js",
+    "./src/js/core/sanitize-html.js",
     "./src/js/core/session.js",
     "./src/js/core/state.js",
     "./src/js/core/storage.js",
@@ -238,6 +284,7 @@ const PRECACHE = [
     "./src/js/core/timeline.js",
     "./src/js/core/verb-contract.js",
     "./src/js/core/verbs.js",
+    "./src/js/core/vitals.js",
     "./src/js/data/characters.js",
     "./src/js/data/items.js",
     "./src/js/data/levels.js",
@@ -247,6 +294,7 @@ const PRECACHE = [
     "./src/js/main.js",
     "./src/js/ui/a11y.js",
     "./src/js/ui/assessment-ui.js",
+    "./src/js/ui/celebration.js",
     "./src/js/ui/character-render.js",
     "./src/js/ui/consent-gate.js",
     "./src/js/ui/dex.js",
@@ -259,6 +307,8 @@ const PRECACHE = [
     "./src/js/ui/parent-report.js",
     "./src/js/ui/particles.js",
     "./src/js/ui/paywall.js",
+    "./src/js/ui/pwa-install.js",
+    "./src/js/ui/round-feedback.js",
     "./src/js/ui/settings-audio.js",
     "./src/js/ui/share-card.js",
     "./src/js/ui/story.js",
@@ -277,6 +327,7 @@ const PRECACHE = [
     "./src/styles/tokens.css",
     "./src/js/ui/scene-vectors.js",
     "./src/vendor/anime.esm.min.js",
+    "./src/vendor/confetti.mjs",
     "./src/vendor/ink.mjs",
     "./src/vendor/zzfx.js",
     "./content/voice-clips.json",

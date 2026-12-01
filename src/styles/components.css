@@ -99,6 +99,66 @@ body:not([data-app-phase="play"]) .overlay {
     place-items: center;
 }
 
+/*
+ * T3：開始畫面繪本肖像圓形暖金相框。
+ * 取代原本的陽春幾何 SVG，改用 assets/art/heroes/santa.webp，
+ * 外加暖金光暈與柔和呼吸浮動，營造繪本封面質感。
+ */
+.overlay-icon--medallion {
+    position: relative;
+    width: clamp(140px, 26vw, 200px);
+    height: clamp(140px, 26vw, 200px);
+    margin-bottom: var(--s-3);
+    border-radius: var(--r-full);
+    background:
+        radial-gradient(circle at 34% 26%, rgba(255, 248, 224, .95) 0%, rgba(241, 196, 15, .55) 42%, rgba(120, 72, 12, .85) 100%);
+    border: 4px solid var(--accent-warm);
+    box-shadow:
+        0 0 0 6px rgba(255, 255, 255, .12),
+        0 0 42px 10px rgba(241, 196, 15, .38),
+        var(--mat-shadow-2);
+    overflow: hidden;
+    isolation: isolate;
+    animation: medallion-float var(--t-hold) var(--e-standard) infinite;
+}
+
+/* 相框內的柔光光暈（讓手繪肖像有「玻璃罩」的通透感） */
+.overlay-icon__glow {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 30% 22%, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, 0) 46%),
+        radial-gradient(circle at 70% 82%, rgba(10, 26, 60, .42) 0%, rgba(10, 26, 60, 0) 58%);
+}
+
+.overlay-icon__art {
+    position: relative;
+    z-index: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 18%;
+}
+
+@keyframes medallion-float {
+    0%,
+    100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+}
+
+/*
+ * T3：開始畫面讓全幅手繪背景微微透出（半透明深藍漸層罩），
+ * 不再死黑蓋死畫面。漸層由深藍過渡到近乎透明，保留手繪小屋與極光。
+ */
+#start-overlay {
+    background:
+        linear-gradient(180deg, rgba(10, 26, 60, .86) 0%, rgba(10, 26, 60, .58) 42%, rgba(10, 26, 60, .78) 100%),
+        url("../../assets/scenes/christmas.webp") center bottom / cover no-repeat;
+}
+
 /* ---------- 模式／角色選項 ---------- */
 .mode-options {
     display: grid;
@@ -137,6 +197,83 @@ body:not([data-app-phase="play"]) .overlay {
     width: clamp(72px, 16vw, 120px);
     height: clamp(72px, 16vw, 120px);
     object-fit: contain;
+}
+
+/*
+ * T3：角色選擇卡使用高品質繪本肖像（圓形暖金相框），
+ * 卡片本身具立體觸感（厚底邊＋浮起微互動）。
+ */
+.mode-option--character {
+    position: relative;
+    padding: var(--s-5) var(--s-4) var(--s-4);
+    border-bottom: 5px solid rgba(120, 72, 12, .55);
+    background: linear-gradient(180deg, rgba(255, 250, 240, .97) 0%, rgba(238, 232, 220, .97) 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .9),
+        var(--mat-border-light),
+        var(--mat-shadow-1);
+    transition:
+        transform var(--t-base) var(--e-spring),
+        box-shadow var(--t-base) var(--e-standard),
+        border-color var(--t-base) var(--e-standard);
+}
+
+.mode-option--character:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent-warm);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .9),
+        0 0 0 2px rgba(241, 196, 15, .55),
+        0 10px 22px rgba(10, 26, 60, .28);
+}
+
+.mode-option--character:active {
+    transform: translateY(2px);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .7),
+        0 0 0 2px rgba(241, 196, 15, .8),
+        0 0 20px rgba(241, 196, 15, .45);
+}
+
+/* 角色卡上的繪本肖像圓框 */
+.mode-option__portrait {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: clamp(96px, 18vw, 132px);
+    height: clamp(96px, 18vw, 132px);
+    margin-bottom: var(--s-1);
+    border-radius: var(--r-full);
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 40%, rgba(255, 250, 235, 1) 0%, rgba(241, 196, 15, .5) 100%);
+    border: 3px solid var(--accent-warm);
+    box-shadow: 0 0 18px rgba(241, 196, 15, .42), var(--mat-shadow-1);
+}
+
+.mode-option__portrait img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+}
+
+.mode-option--character .mode-title {
+    color: var(--c-night-900);
+    font-weight: 700;
+}
+
+.mode-option--character .mode-desc {
+    color: rgba(30, 46, 88, .78);
+}
+
+/* 角色卡被選中時的金框回饋（由 JS 加上 .is-selected） */
+.mode-option--character.is-selected {
+    border-color: var(--accent-warm);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .9),
+        0 0 0 3px rgba(241, 196, 15, .9),
+        0 0 26px rgba(241, 196, 15, .55),
+        var(--mat-shadow-1);
 }
 
 .mode-icon {
@@ -380,6 +517,91 @@ body:not([data-app-phase="play"]) .overlay {
     padding-top: calc(var(--s-4) + 30px);
 }
 
+/*
+ * T2（視覺工藝重塑）：**立體繪本卡牌**外觀。
+ *
+ * - 暖霜高質感底色（由上而下微微降溫，模擬繪本紙頁受光）
+ * - 立體厚底邊框（border-bottom: 5px solid）→ 卡片有實體厚度
+ * - 柔和內高光（inset 0 1px 0）→ 頂緣反光
+ * - Hover 浮起 translateY(-3px)
+ * - Active 下壓 translateY(2px) ＋ 暖金光暈
+ */
+.option-btn--card {
+    background:
+        linear-gradient(180deg,
+            color-mix(in srgb, var(--accent-warm) 12%, var(--bg-elevated)) 0%,
+            var(--bg-elevated) 42%,
+            var(--bg-panel) 100%);
+    border: 2px solid var(--border-soft);
+    border-bottom: 5px solid color-mix(in srgb, var(--c-night-900) 70%, var(--accent-warm) 30%);
+    box-shadow:
+        var(--mat-border-light),
+        var(--mat-shadow-2),
+        inset 0 1px 0 rgba(255, 255, 255, .22);
+    transition:
+        transform var(--t-micro) var(--e-spring),
+        box-shadow var(--t-base) var(--e-standard),
+        border-color var(--t-base) var(--e-standard),
+        background var(--t-base) var(--e-standard);
+}
+
+.option-btn--card:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--accent-warm) 55%, var(--border-soft));
+    box-shadow:
+        var(--mat-border-light),
+        var(--mat-shadow-2),
+        0 10px 26px rgba(0, 0, 0, .34),
+        0 0 14px color-mix(in srgb, var(--accent-warm) 30%, transparent);
+}
+
+.option-btn--card:active {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
+    box-shadow:
+        var(--mat-border-light),
+        var(--mat-shadow-1),
+        0 0 18px color-mix(in srgb, var(--accent-warm) 46%, transparent);
+}
+
+/*
+ * T2：卡片主體的真實 3D 繪本圖（透明去背）。
+ *
+ * - 高度 >= 64px（幼兒一眼認得出是什麼動物）
+ * - 柔和 drop-shadow（讓動物「浮」在卡片上）
+ * - `object-fit: contain` 保證不被裁切
+ */
+.option-art {
+    display: block;
+    width: 100%;
+    max-width: 116px;
+    height: 72px;
+    min-height: 64px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .34));
+    transition: transform var(--t-base) var(--e-spring);
+}
+
+/* Hover 時動物輕微放大，強化「活著的繪本角色」感受 */
+.option-btn--card:hover .option-art {
+    transform: scale(1.06);
+}
+
+/* 無圖選項的幾何佔位（僅在該選項確實沒有任何圖片時才會出現） */
+.option-btn__fallback {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    color: var(--accent-warm);
+}
+
+.option-btn__fallback svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
 .control-btn__no {
     position: absolute;
     top: var(--s-1);
@@ -419,37 +641,40 @@ body:not([data-app-phase="play"]) .overlay {
     width: 100%;
     height: 100%;
 }
-
 /*
  * P4：序號徽章（色彩 ＋ 幾何形狀）——
  * 答案鈕與視覺圖卡共用同一組徽章，幼兒靠「顏色 ＋ 形狀」1:1 對位。
  * 徽章色彩由 --badge-color 決定（由 option-visual.js 依序號注入）。
+ *
+ * T2：徽章改為**左上角精巧圓形序號徽章**（36px），
+ * 不再是 44px 的大幾何徽章（會與卡片主體的動物圖搶視覺焦點）。
  */
 .option-badge {
     position: relative;
     display: grid;
     place-items: center;
     flex: 0 0 auto;
-    width: 44px;
-    height: 44px;
+    width: 36px;
+    height: 36px;
     color: var(--badge-color, var(--accent-warm));
-    background: color-mix(in srgb, var(--badge-color, var(--accent-warm)) 18%, transparent);
+    background: color-mix(in srgb, var(--badge-color, var(--accent-warm)) 20%, rgba(10, 26, 60, .72));
     border: 2px solid var(--badge-color, var(--accent-warm));
     border-radius: var(--r-full);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .34);
 }
 
 .option-badge__shape {
     display: block;
-    width: 30px;
-    height: 30px;
+    width: 22px;
+    height: 22px;
 }
 
 .option-badge__no {
     position: absolute;
     right: -6px;
     bottom: -6px;
-    min-width: 20px;
-    height: 20px;
+    min-width: 18px;
+    height: 18px;
     padding: 0 4px;
     display: grid;
     place-items: center;
@@ -470,12 +695,14 @@ body:not([data-app-phase="play"]) .overlay {
     z-index: 1;
 }
 
+/* T2：底部清晰中文大字（幼兒即使不識字也能靠字形與老師對照） */
 .control-btn--badge .control-btn__label {
-    font-size: var(--fs-sm);
+    font-size: var(--fs-lg);
     font-weight: 700;
     color: var(--text-primary);
     text-align: center;
-    line-height: 1.3;
+    line-height: 1.25;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .6);
 }
 
 .option-btn {
@@ -483,11 +710,25 @@ body:not([data-app-phase="play"]) .overlay {
     place-items: center;
     min-height: var(--touch-min);
     padding: var(--s-3);
-    background: var(--bg-elevated);
-    border: 1px solid var(--border-soft);
-    border-radius: var(--r-md);
-    box-shadow: var(--mat-border-light), var(--mat-shadow-1);
-    transition: transform var(--t-micro) var(--e-standard);
+    /*
+     * T2：立體繪本卡牌 —— 暖霜高質感底色 ＋ 厚底邊框 ＋ 內高光。
+     */
+    background:
+        linear-gradient(180deg,
+            color-mix(in srgb, var(--accent-warm) 12%, var(--bg-elevated)) 0%,
+            var(--bg-elevated) 42%,
+            var(--bg-panel) 100%);
+    border: 2px solid var(--border-soft);
+    border-bottom: 5px solid color-mix(in srgb, var(--c-night-900) 70%, var(--accent-warm) 30%);
+    border-radius: var(--r-lg);
+    box-shadow:
+        var(--mat-border-light),
+        var(--mat-shadow-2),
+        inset 0 1px 0 rgba(255, 255, 255, .22);
+    transition:
+        transform var(--t-micro) var(--e-spring),
+        box-shadow var(--t-base) var(--e-standard),
+        border-color var(--t-base) var(--e-standard);
 }
 
 /* W2：答案鈕同樣具備序號徽章與圖示層級 */
@@ -499,14 +740,41 @@ body:not([data-app-phase="play"]) .overlay {
     justify-content: center;
     gap: var(--s-1);
     padding: var(--s-4) var(--s-2) var(--s-2);
-    background: linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-panel) 100%);
+    background:
+        linear-gradient(180deg,
+            color-mix(in srgb, var(--accent-warm) 12%, var(--bg-elevated)) 0%,
+            var(--bg-elevated) 42%,
+            var(--bg-panel) 100%);
     border: 2px solid var(--border-soft);
+    border-bottom: 5px solid color-mix(in srgb, var(--c-night-900) 70%, var(--accent-warm) 30%);
     border-radius: var(--r-lg);
-    box-shadow: var(--mat-border-light), var(--mat-shadow-2);
+    box-shadow:
+        var(--mat-border-light),
+        var(--mat-shadow-2),
+        inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+
+.option-btn--badge:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--accent-warm) 55%, var(--border-soft));
+    box-shadow:
+        var(--mat-border-light),
+        var(--mat-shadow-2),
+        0 10px 26px rgba(0, 0, 0, .34),
+        0 0 14px color-mix(in srgb, var(--accent-warm) 30%, transparent);
+}
+
+.option-btn--badge:active {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
+    box-shadow:
+        var(--mat-border-light),
+        var(--mat-shadow-1),
+        0 0 18px color-mix(in srgb, var(--accent-warm) 46%, transparent);
 }
 
 .option-btn:active {
-    transform: scale(.96);
+    transform: translateY(2px);
 }
 
 /* ---------- 回合完成 ---------- */
@@ -839,6 +1107,44 @@ body:not([data-app-phase="play"]) .overlay {
     transform-origin: 50% 100%;
 }
 
+/*
+ * T3：繪本肖像樣式分為兩種：
+ * - `--medallion`：帶背景的手繪肖像（聖誕老人／雪人／馴鹿）
+ *   → 圓形暖金畫框＋柔光陰影＋呼吸浮動。
+ * - `--cutout`：透明去背 3D 恐龍 → 落地陰影（無畫框）。
+ * 其餘 24 隻圖鑑恐龍維持既有 assets/characters/*.svg 契約，
+ * 額外加上暖光背暈（--glow）。
+ */
+.char__art--medallion {
+    width: clamp(132px, min(22dvh, 44vw), 220px);
+    height: auto;
+    aspect-ratio: 1 / 1;
+    max-width: 48vw;
+    max-height: none;
+    object-fit: cover;
+    object-position: center 16%;
+    border-radius: var(--r-full);
+    border: 4px solid var(--accent-warm);
+    box-shadow:
+        0 0 0 5px rgba(255, 255, 255, .1),
+        0 0 40px 8px rgba(241, 196, 15, .34),
+        0 14px 28px rgba(0, 0, 0, .45);
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .4));
+    animation: char-breathe var(--t-hold) var(--e-standard) infinite;
+}
+
+.char__art--cutout {
+    filter:
+        drop-shadow(0 8px 16px rgba(0, 0, 0, .42))
+        drop-shadow(0 0 22px rgba(241, 196, 15, .28));
+}
+
+.char__art--glow {
+    filter:
+        drop-shadow(0 8px 16px rgba(0, 0, 0, .42))
+        drop-shadow(0 0 20px rgba(241, 196, 15, .34));
+}
+
 /* 六種 mood */
 .char--idle .char__art { animation: char-breathe var(--t-hold) var(--e-standard) infinite; }
 .char--listen .char__art { animation: char-lean var(--t-base) var(--e-out); }
@@ -889,6 +1195,11 @@ body:not([data-app-phase="play"]) .overlay {
     align-items: center;
     gap: var(--s-3);
     width: 100%;
+    /*
+     * T4.3：允許內部內容在過場容器內正確收縮，
+     * 避免逐句對話卡把底部 CTA 推出可見範圍。
+     */
+    min-height: 0;
 }
 
 .story-scene__title {
@@ -923,6 +1234,7 @@ body:not([data-app-phase="play"]) .overlay {
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: var(--s-3);
     width: 100%;
     padding: var(--s-4);
@@ -930,13 +1242,21 @@ body:not([data-app-phase="play"]) .overlay {
     background: color-mix(in srgb, var(--surface-raised, #1b2b4a) 78%, transparent);
     border: 2px solid var(--border-soft);
     cursor: pointer;
-    min-height: 132px;
-    justify-content: center;
+    /* T4.3：允許在過場容器內收縮，CTA 與進度點永不被推出畫面 */
+    flex: 0 1 auto;
+    min-height: 0;
 }
 
 .story-beats .story-scene__text {
-    max-height: none;
-    overflow: visible;
+    /*
+     * T4.3：逐句對話文字改為**卡內捲動**（而非無限增高）。
+     * 舊版 max-height: none + overflow: visible 會讓長句子把
+     * 過場容器撐高，底部 CTA 與進度點被推出畫面外。
+     */
+    max-height: 34dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
     font-size: var(--fs-lg);
     line-height: 1.9;
     text-align: center;
@@ -1022,8 +1342,13 @@ body:not([data-app-phase="play"]) .overlay {
     flex-direction: column;
     gap: var(--s-3);
     width: min(560px, 88vw);
-    max-height: 82dvh;
-    padding: var(--s-6) var(--s-5);
+    /*
+     * T4.3：信件卡片高度改以 dvh 為基準並保留署名與 CTA 的空間。
+     * 舊版 max-height: 82dvh 搭配 overflow: hidden，在長信件時
+     * 會把署名（signature）與「關上」鈕裁掉。
+     */
+    max-height: min(86dvh, 100%);
+    padding: var(--s-5) var(--s-4);
     background: var(--bg-elevated);
     border: 1px solid var(--border-soft);
     border-radius: var(--r-lg);
@@ -1036,6 +1361,8 @@ body:not([data-app-phase="play"]) .overlay {
 }
 
 .letter__title {
+    /* T4.3：標題不得被壓縮 */
+    flex: 0 0 auto;
     margin: 0 0 var(--s-2);
     font-size: var(--fs-xl);
     color: var(--text-primary);
@@ -1048,18 +1375,34 @@ body:not([data-app-phase="play"]) .overlay {
     color: var(--text-primary);
     white-space: pre-line;
     overflow-wrap: anywhere;
-    /* W4：flex 子項可捲動的必要條件（min-height: 0） */
+    /*
+     * T4.3：信件正文改為**彈性高度**（flex: 1 1 auto + min-height: 0），
+     * 不再使用固定的 max-height: 46dvh。
+     * 舊版問題：固定的 46dvh 加上標題、署名與「關上」鈕後，
+     * 總高度在 390×844 與 1280×800 都會超出 .letter 的 82dvh 上限，
+     * 而 .letter 是 overflow: hidden → 署名（signature）被裁切不見。
+     * 彈性高度讓正文自行收縮，署名與 CTA 永遠完整可見。
+     */
     min-height: 0;
-    flex: 0 1 auto;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-soft) transparent;
+    -webkit-overflow-scrolling: touch;
 }
 
 .letter__signature {
+    /* T4.3：署名永遠完整可見（不得被正文擠掉或裁切） */
+    flex: 0 0 auto;
     font-style: italic;
     text-align: right;
     color: var(--text-secondary);
 }
 
 .letter__close {
+    /* T4.3：CTA 永遠完整可見 */
+    flex: 0 0 auto;
     align-self: center;
 }
 
@@ -2390,6 +2733,15 @@ body:not([data-app-phase="play"]) .settings-card {
 }
 
 /* ---------- 故事過場（底部 CTA 不被裁切、無白捲軸） ---------- */
+/*
+ * T4.3：過場容器（#story-root）自帶內部捲動，
+ * 因此不需要像一般遮罩那樣預留頁尾高度 ——
+ * 否則 92px 的頁尾留白會把過場卡片推高，導致逐句對話與 CTA 被裁切。
+ */
+#story-root {
+    padding-bottom: var(--s-4);
+}
+
 .story-modal {
     display: flex;
     flex-direction: column;
@@ -2397,8 +2749,12 @@ body:not([data-app-phase="play"]) .settings-card {
     gap: var(--s-4);
     width: 100%;
     max-width: min(620px, 92vw);
-    max-height: 88dvh;
-    padding: var(--s-5) var(--s-4);
+    /*
+     * T4.3：過場容器高度改以 dvh 為基準 —— 舊版 88dvh 在
+     * 390×844 直向時會把逐句對話卡與 CTA 推出可見範圍而遭裁切。
+     */
+    max-height: min(92dvh, 100%);
+    padding: var(--s-4);
     background: var(--bg-elevated);
     border: 1px solid var(--border-soft);
     border-radius: var(--r-lg);
@@ -2406,6 +2762,7 @@ body:not([data-app-phase="play"]) .settings-card {
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--border-soft) transparent;
+    -webkit-overflow-scrolling: touch;
 }
 
 .story-modal::-webkit-scrollbar {
@@ -2562,4 +2919,83 @@ body:not([data-app-phase="play"]) .settings-card {
     justify-content: center;
     gap: var(--touch-gap);
     width: 100%;
+}
+
+/* ---------- T5：魔法慶祝演出（magic trail） ---------- */
+/*
+ * 從被點選的答案鈕向主角畫出的短暫發光流星軌跡。
+ * 以 CSS 變數帶入起點、長度與角度，動畫結束後由 JS 移除節點。
+ */
+.magic-trail {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: calc(var(--z-toast) + 5);
+    width: var(--trail-len, 0px);
+    height: 10px;
+    pointer-events: none;
+    border-radius: var(--r-full);
+    background: linear-gradient(
+        90deg,
+        rgba(var(--trail-color, 241, 196, 15), 0) 0%,
+        rgba(var(--trail-color, 241, 196, 15), .28) 22%,
+        rgba(var(--trail-color, 241, 196, 15), .95) 88%,
+        rgba(255, 255, 255, .95) 100%
+    );
+    box-shadow:
+        0 0 12px rgba(var(--trail-color, 241, 196, 15), .85),
+        0 0 30px rgba(var(--trail-color, 241, 196, 15), .55);
+    transform-origin: 0 50%;
+    transform:
+        translate(var(--trail-x, 0px), var(--trail-y, 0px))
+        rotate(var(--trail-angle, 0deg))
+        translateY(-50%)
+        scaleX(0);
+    animation: magic-trail-shoot 620ms var(--e-out) forwards;
+}
+
+@keyframes magic-trail-shoot {
+    0% {
+        transform:
+            translate(var(--trail-x, 0px), var(--trail-y, 0px))
+            rotate(var(--trail-angle, 0deg))
+            translateY(-50%)
+            scaleX(0);
+        opacity: 0;
+    }
+
+    18% {
+        opacity: 1;
+    }
+
+    62% {
+        transform:
+            translate(var(--trail-x, 0px), var(--trail-y, 0px))
+            rotate(var(--trail-angle, 0deg))
+            translateY(-50%)
+            scaleX(1);
+        opacity: 1;
+    }
+
+    100% {
+        transform:
+            translate(var(--trail-x, 0px), var(--trail-y, 0px))
+            rotate(var(--trail-angle, 0deg))
+            translateY(-50%)
+            scaleX(1);
+        opacity: 0;
+    }
+}
+
+/* 軌跡末端的小星芒（跟著光帶前緣） */
+.magic-trail::after {
+    content: "";
+    position: absolute;
+    right: -7px;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    border-radius: var(--r-full);
+    background: radial-gradient(circle, rgba(255, 255, 255, .95) 0%, rgba(var(--trail-color, 241, 196, 15), .55) 60%, transparent 78%);
+    transform: translateY(-50%);
 }

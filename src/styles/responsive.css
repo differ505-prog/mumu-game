@@ -104,6 +104,40 @@
     .scene__layer[data-layer="character"] {
         bottom: -16%;
     }
+
+    /*
+     * T4.3：手機直向（390×844）過場／信件零裁切。
+     * - 過場容器改用幾乎滿高的 dvh，正文改為卡內捲動，
+     *   底部 CTA 與進度點永遠留在畫面內。
+     * - 信件正文上限收斂，讓「署名」與「關上」鈕一定看得到。
+     */
+    .story-modal {
+        max-height: calc(100dvh - var(--s-6));
+        padding: var(--s-3);
+        gap: var(--s-3);
+    }
+
+    .story-beats {
+        padding: var(--s-3);
+        gap: var(--s-2);
+    }
+
+    .story-beats .story-scene__text {
+        max-height: 30dvh;
+        font-size: var(--fs-md);
+        line-height: 1.8;
+    }
+
+    .letter {
+        max-height: calc(100dvh - var(--s-6));
+        padding: var(--s-4) var(--s-3);
+        gap: var(--s-2);
+    }
+
+    .letter__body {
+        font-size: var(--fs-md);
+        line-height: 1.75;
+    }
 }
 
 /* ---------- 橫向且高度受限：緊湊模式 ---------- */

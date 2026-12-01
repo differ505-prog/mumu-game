@@ -45,3 +45,20 @@
 - [x] **B1–B4**：本地化 `zzfx.js` 與材質音效質感、母帶動態壓縮＋軟限幅、雙層自適應配樂、預錄 `.m4a`／Piper 語音優先管線
 - [x] **C1–C4**：本地化 `ink.mjs`、逐句繪本對話演出、`inkjs` 章節互動二選一分岐、恐龍圖鑑互動玩具箱（4 幀步行＋吼聲＋粒子／氣泡）
 - [x] **D1–D2**：`npm run check`、`verify-quality.mjs`（45/45）與 `verify-playable.mjs`（85/85）全綠
+
+
+---
+
+# 上市成熟度驗收報告 — 商業繪本級視覺重塑（2026-12-02）
+
+- **最終輪次**：Round 2（Round 0 實機體檢 `4.0 / 10.0` → Round 1 `7.6 / 10.0` 抓出 CSS 相對路徑 404 與 `.magic-trail` 引號錯誤 → Round 2 全數修畢並進行實機截圖複驗）
+- **工程守門**：`npm run check`（0 errors / 0 warnings，離線 `3.65 MB < 6.0 MB`，emoji=0）、`verify-quality.mjs` **45/45 PASS**、`verify-round1.mjs` **21/21 PASS**、`service-worker.js` `mumu-v7`（310 項一致）
+
+## 已完成項目歸檔（T1–T7）
+- [x] **T1**：6 張手繪繪本場景（`assets/scenes/*.webp`）取代幾何三角與大橢圓，修復同源絕對 URL 解析
+- [x] **T2**：24 隻 MIT 3D 透明去背動物圖（`assets/items/animals/*.webp`）＋立體厚底繪本卡牌，徹底移除重複空心幾何圖
+- [x] **T3**：開始畫面與角色主角全面換裝繪本肖像（`assets/art/heroes/*.webp`）＋暖金正圓相框（`aspect-ratio: 1/1`）
+- [x] **T4**：消除重複引導文字、收斂漂浮灰字「小耳朵任務」為膠囊徽章、修復故事彈窗捲動裁切與柔和視覺降級卡
+- [x] **T5**：導入本地 `catdad/canvas-confetti`（`src/vendor/confetti.mjs`）＋修復 `.magic-trail` 流星軌跡 CSS 與雙源 `reduced-motion` 降級
+- [x] **T6**：重調童話音樂盒軟波音效＋新增五聲音階點擊木琴（`playNoteTap`）與過關豎琴琶音（`playWarmFanfare`）
+- [x] **T7**：同步 `service-worker.js` `mumu-v7`（310 項預快取）與全套自動化守門全綠

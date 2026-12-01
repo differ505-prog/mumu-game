@@ -223,3 +223,120 @@ export function playBeat(durationMs = 120) {
     playSfx("ui.tap", { seed: Math.floor(Math.random() * 1000), rate: 0.9 });
     playTone(160, durationMs, -12);
 }
+
+/**
+ * T6：溫暖五聲音階（木琴質感）—— 選項索引 0..4 對應 C5 / D5 / E5 / G5 / A5。
+ *
+ * 幼兒點擊答案鈕時即刻回饋一個柔和木琴音，
+ * 讓「按鈕位置」與「音高」建立 1:1 對應，輔助聽覺辨識。
+ *
+ * 設計約束：
+ * - 純粹以 Web Audio 合成（不依賴 sfx-map，離線可用、零資產）。
+ * - 柔和正弦＋三角泛音包絡（指數衰減），無尖銳起音。
+ * - 音階超出 0..4 時以模 5 取值，確保任何索引都有合法音高。
+ *
+ * @param {number} index 選項索引（0..4）
+ * @returns {void}
+ */
+export function playNoteTap(index = 0) {
+    const ctx = context() || ensureAudio();
+    const dest = bus("sfx");
+    if (!ctx || !dest) return;
+
+    // 溫暖五聲音階（C5 大調五聲）：C5 D5 E5 G5 A5
+    const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0];
+    const idx = Number.isFinite(index) ? Math.abs(Math.trunc(index)) % PENTATONIC.length : 0;
+    const hz = PENTATONIC[idx];
+
+    const now = ctx.currentTime;
+    const dur = 0.42;
+    const peak = Math.pow(10, -12 / 20);
+
+    // 主音（正弦，木琴基音）
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(hz, now);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(peak, now + 0.008);
+    // 木琴感：快速起音、緩慢指數衰減
+    gain.gain.exponentialRampToValueAtTime(peak * 0.42, now + dur * 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 5200;
+    filter.Q.value = 0.6;
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest);
+    osc.start(now);
+    osc.stop(now + dur + 0.05);
+
+    // 泛音層（三角波，音量極低 → 只帶一點「琴弦」光澤）
+    const harm = ctx.createOscillator();
+    const harmGain = ctx.createGain();
+    harm.type = "triangle";
+    harm.frequency.setValueAtTime(hz * 2, now);
+    harmGain.gain.setValueAtTime(0.0001, now);
+    harmGain.gain.exponentialRampToValueAtTime(peak * 0.16, now + 0.006);
+    harmGain.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.5);
+    harm.connect(harmGain);
+    harmGain.connect(dest);
+    harm.start(now);
+    harm.stop(now + dur * 0.5 + 0.05);
+}
+
+/**
+ * T6：過關暖心豎琴琶音（warm fanfare）。
+ *
+ * 以 C 大調琶音（C5 E5 G5 C6）疊加柔和高音鋸齒（實為三角波近似），
+ * 每音相隔 110ms，形成向上攀升的暖心感；最後一音加上輕微光澤泛音。
+ *
+ * 降級：無 Web Audio 環境時靜默返回（不得拋錯）。
+ *
+ * @returns {void}
+ */
+export function playWarmFanfare() {
+    const ctx = context() || ensureAudio();
+    const dest = bus("sfx");
+    if (!ctx || !dest) return;
+
+    const now = ctx.currentTime;
+    // C5 E5 G5 C6 —— 豎琴琶音
+    const ARP = [523.25, 659.25, 783.99, 1046.5];
+    const step = 0.11;
+    const peak = Math.pow(10, -13 / 20);
+
+    for (let i = 0; i < ARP.length; i += 1) {
+        const start = now + i * step;
+        const dur = i === ARP.length - 1 ? 0.9 : 0.42;
+        const hz = ARP[i];
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(hz, start);
+
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(3400, start);
+        filter.frequency.exponentialRampToValueAtTime(6200, start + 0.12);
+        filter.Q.value = 0.5;
+
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(peak, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(peak * 0.4, start + dur * 0.4);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(dest);
+
+        osc.start(start);
+        osc.stop(start + dur + 0.05);
+    }
+}

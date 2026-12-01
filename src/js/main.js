@@ -14,9 +14,9 @@ import { on } from "./core/events.js";
 import { setTimeline, play as playTimeline } from "./core/timeline.js";
 import { ensureAudio } from "./audio/mixer.js";
 import { speak, setVoiceProfile, getVoiceState, setSpeechEnabled, setVoiceClips } from "./audio/voice.js";
-import { playSfx, playDinoRoar, setSfxMap } from "./audio/sfx.js";
+import { playSfx, playDinoRoar, setSfxMap, playNoteTap, playWarmFanfare } from "./audio/sfx.js";
 import { createHud } from "./ui/hud.js";
-import { renderCharacter, playRoar, playHatch, playUnlock, playComplete, lookAt, setMood } from "./ui/character-render.js";
+import { renderCharacter, playRoar, playHatch, playUnlock, playComplete, lookAt, setMood, heroPortrait } from "./ui/character-render.js";
 import { haptic } from "./ui/haptics.js";
 import { burst, startAmbientSnow, startAmbientWeather } from "./ui/particles.js";
 import { animate, pressFeedback, releaseFeedback } from "./ui/motion.js";
@@ -68,6 +68,14 @@ let session = null;
 let selectedCharacter = "santa";
 /** 遊戲是否已啟動（F7：`startGame` 只能執行一次）。 @type {boolean} */
 let started = false;
+/**
+ * 最近一次被點選的答案鈕（T5）。
+ *
+ * 供慶祝演出（彩帶原點與流星軌跡起點）使用；
+ * 每回合重新渲染後必須清空，避免指向已移除的 DOM 節點。
+ * @type {HTMLElement|null}
+ */
+let lastChosenButton = null;
 
 /**
  * 遮罩堆疊（F8）。
@@ -1018,17 +1026,34 @@ function showCharacterSelect() {
     }
     const chars = playableCharacters(bundle, 1);
 
-    list.innerHTML = chars.map((/** @type {any} */ c) => `
-        <button class="mode-option" data-character="${c.id}" type="button">
-            <img class="mode-option__art" src="${c.art.file}" alt="${c.name[locale] || c.name["zh-TW"]}" />
-            <div class="mode-title">${c.name[locale] || c.name["zh-TW"]}</div>
-            <div class="mode-desc">${c.voice.blurb[locale] || c.voice.blurb["zh-TW"]}</div>
+    /*
+     * T3：角色選擇卡改用高品質繪本肖像。
+     * - 具 HERO_PORTRAITS 的 5 位主角 → 圓形暖金相框的 `.mode-option__portrait`
+     * - 其餘角色 → 維持既有 `.mode-option__art`（SVG 去背圖）
+     */
+    list.innerHTML = chars.map((/** @type {any} */ c) => {
+        const name = c.name?.[locale] || c.name?.["zh-TW"] || c.id;
+        const blurb = c.voice?.blurb?.[locale] || c.voice?.blurb?.["zh-TW"] || "";
+        const portrait = heroPortrait(c);
+        const art = portrait
+            ? `<span class="mode-option__portrait"><img src="${escapeHtml(portrait.src)}" alt="${escapeHtml(name)}" /></span>`
+            : `<img class="mode-option__art" src="${escapeHtml(c.art?.file || "")}" alt="${escapeHtml(name)}" />`;
+        return `
+        <button class="mode-option mode-option--character" data-character="${escapeHtml(c.id)}" type="button">
+            ${art}
+            <div class="mode-title">${escapeHtml(name)}</div>
+            <div class="mode-desc">${escapeHtml(blurb)}</div>
         </button>
-    `).join("");
+    `;
+    }).join("");
 
     list.querySelectorAll("[data-character]").forEach((btn) => {
         btn.addEventListener("click", () => {
             selectedCharacter = /** @type {HTMLElement} */ (btn).dataset.character || "santa";
+            // T3：選中金框回饋（離開前標記選中項）
+            list.querySelectorAll(".mode-option--character").forEach((el) => {
+                el.classList.toggle("is-selected", el === btn);
+            });
             overlay.classList.add("hidden");
             showLevelMap();
         });
@@ -1473,10 +1498,16 @@ function clearRoundHud() {
     bubble?.classList.remove("show");
 
     const status = $("status-text");
-    if (status) status.textContent = "";
+    if (status) {
+        status.textContent = "";
+        status.classList.remove("is-muted");
+    }
 
     const sr = $("sr-live");
     if (sr) sr.textContent = "";
+
+    // T5：清除上一回合的被點選按鈕（DOM 已被替換，指向已移除節點無意義）
+    lastChosenButton = null;
 }
 
 /**
@@ -1657,7 +1688,8 @@ on("round:input-ready", () => {
 
 on("round:correct", () => {
     // Step 126／128：回合回饋三重奏統一由 round-feedback.js 負責
-    feedbackCorrect();
+    // T5：把「被點選的按鈕」交給回饋層，讓彩帶與流星軌跡從正確位置發出
+    feedbackCorrect({ sourceEl: lastChosenButton });
     hideVisualFallback(document.body);
 
     // 角色專屬的慶祝音效（content/characters.json 的 traits.celebrate）
@@ -1712,6 +1744,8 @@ on("round:step", () => {
 
 on("level:complete", () => {
     feedbackLevelComplete();
+    // T6：過關暖心豎琴琶音（與彩帶慶祝同步）
+    playWarmFanfare();
 });
 
 /**
@@ -1730,13 +1764,28 @@ function renderRound() {
 
     const options = engine.getOptions?.() || [];
     const prompt = engine.getPrompt?.() || "";
-    $("status-text").textContent = prompt;
 
+    /*
+     * T4.1：消除重複引導文字。
+     * 原本同一句 prompt 同時寫進頂部 `#status-text` 與角色氣泡 `#bubble`，
+     * 造成畫面上出現兩份一模一樣的「聽一聽，照順序按回去」。
+     * 現在：
+     * - **氣泡**是唯一的高可讀性引導來源（保留完整 prompt）。
+     * - **頂部 `#status-text`** 僅顯示簡潔狀態（例如「換你了！」），
+     *   不得複製 prompt 全文。此處**不清空**既有狀態（由呼叫端設定），
+     *   只在沒有狀態文字時收起，避免留下空殼。
+     */
+    const status = $("status-text");
     const bubble = $("bubble");
     const content = $("bubble-content");
     if (prompt) {
         content.textContent = prompt;
         bubble.classList.add("show");
+    }
+    // 頂部狀態列：僅顯示簡短提示，不得複製 prompt 全文。
+    if (status) {
+        const current = (status.textContent || "").trim();
+        status.classList.toggle("is-muted", !current);
     }
 
     const kind = engine.kind;
@@ -1758,22 +1807,27 @@ function renderRound() {
     // Z4：選項描述改用共用的 `describeOptions()` ——
     // 序號、圖片、剪影皆與「視覺圖卡」完全一致，
     // 幼兒看圖卡即可對到答案鈕（1:1 視覺配對）。
+    //
+    // T2（視覺工藝重塑）：卡片主體**只渲染一張**真實 3D 圖
+    // （`<img class="option-art">`，高 >= 64px，含柔和 drop-shadow）
+    // ＋ 底部清晰中文大字 ＋ 左上角精巧圓形序號徽章。
+    // **不得**在中央再畫空心圓／菱形／六角形（會造成重複幾何圖）。
     const optionViews = describeOptions(options);
     controls.innerHTML = `
         ${kind === "sequence" ? renderSequenceProgress() : ""}
         <div class="controls-grid grid-3">${optionViews.map((/** @type {any} */ v) => `
-        <button class="control-btn control-btn--badge" data-item="${escapeAttr(v.id)}" type="button"
+        <button class="control-btn control-btn--badge option-btn--card" data-item="${escapeAttr(v.id)}" type="button"
                 aria-label="${escapeAttr(v.label || v.id)}">
             ${v.badge}
             ${v.hasImage
-                ? `<img class="control-btn__art" src="${escapeAttr(v.image)}" alt="" />`
-                : `<span class="control-btn__glyph" aria-hidden="true">${v.glyph}</span>`}
+                ? `<img class="option-art" src="${escapeAttr(v.image)}" alt="" decoding="async" />`
+                : `<span class="option-btn__fallback" aria-hidden="true">${v.glyph}</span>`}
             ${v.label ? `<span class="control-btn__label">${escapeAttr(v.label)}</span>` : ""}
         </button>
     `).join("")}</div>
     `;
 
-    controls.querySelectorAll("[data-item]").forEach((btn) => {
+    controls.querySelectorAll("[data-item]").forEach((btn, index) => {
         const el = /** @type {HTMLElement} */ (btn);
         // A3：觸壓回饋（pointerdown 縮放、pointerup 彈性回彈）
         el.addEventListener("pointerdown", () => pressFeedback(el));
@@ -1784,7 +1838,11 @@ function renderRound() {
             if (state.locked) return;
             haptic("tap");
             playSfx("ui.tap");
+            // T6：溫暖五聲音階點擊回饋（索引 0..4 → C5/D5/E5/G5/A5 木琴音）
+            playNoteTap(index);
             const id = el.dataset.item || "";
+            // T5：記錄被點選的按鈕，供答對時的彩帶與流星軌跡定位
+            lastChosenButton = el;
             session.answer(id);
             if (kind === "sequence") updateSequenceProgress();
         });
@@ -1995,12 +2053,17 @@ function renderMemoryBoard(controls, engine) {
 }
 
 /**
- * 設定狀態文字。
+ * 設定狀態文字（頂部 HUD 簡潔狀態）。
+ *
+ * T4.1：頂部狀態列僅承載「簡潔狀態」（如「換你了！」／「再試一次！」），
+ * **不得**寫入與角色氣泡重複的完整 prompt 引導文字。
  * @param {string} text
  */
 function setStatus(text) {
     const el = $("status-text");
-    if (el) el.textContent = text;
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle("is-muted", !text);
 }
 
 /* ---------- 事件綁定 ---------- */

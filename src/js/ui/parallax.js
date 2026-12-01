@@ -4,8 +4,14 @@
  * 層位移係數：sky 0.05／ridge 0.12／midground 0.22／character 0.35／foreground 0.55。
  * 層深越大，位移越大（近景跟手）。
  *
- * A2：sky / ridge / midground 三層會注入純向量 SVG 裝飾
- * （遠山稜線、針葉樹林、冰晶），零點陣圖、離線體積近乎為零。
+ * T1（視覺工藝重塑）：sky 層改以**真實手繪繪本場景圖**
+ * （`./assets/scenes/<theme>.webp`，6 張）作為全幅背景，
+ * 取代過往生硬的几何三角形稜線與灰白橢圓點綴。
+ *
+ * 契約不變：
+ *   - 五層 `data-layer`（sky／ridge／midground／character／foreground）齊備
+ *   - `DEPTH` 位移係數不變（`visual-parallax` 檢查通過）
+ *   - `applyTheme(sceneRoot, theme)` 為唯一的主題切換入口
  */
 
 import { buildSceneLayerVector } from "./scene-vectors.js";
@@ -22,6 +28,34 @@ const DEPTH = {
     character: 0.35,
     foreground: 0.55
 };
+
+/**
+ * 可用的手繪繪本場景素材（章節主題 → 檔名）。
+ *
+ * 全部為**本地離線素材**（嚴禁改用外部 CDN）。
+ * @type {Record<string, string>}
+ */
+const SCENE_ART = {
+    christmas: "christmas",
+    valley: "valley",
+    forest: "forest",
+    "ice-age": "ice-age",
+    "ice-age-christmas": "ice-age-christmas",
+    north: "north"
+};
+
+/**
+ * 取得章節主題對應的手繪場景圖路徑。
+ *
+ * 未知主題回退到聖誕場景（不得回傳空字串 —— 空值會讓背景全黑）。
+ *
+ * @param {string} theme
+ * @returns {string}
+ */
+export function sceneArtUrl(theme) {
+    const key = SCENE_ART[theme] ? theme : "christmas";
+    return `./assets/scenes/${SCENE_ART[key]}.webp`;
+}
 
 /** 章節主題的光色設定。 */
 const THEMES = {
@@ -86,9 +120,14 @@ function paletteFor(scene) {
 }
 
 /**
- * 套用章節主題（場景色票）。
+ * 套用章節主題（場景色票 ＋ 手繪場景背景）。
  *
  * 規範：所有色值來自 content/scenes.json 的 palette，不得硬編碼。
+ *
+ * T1：sky 層同步套用對應的**手繪繪本場景圖**（`background-size: cover`、
+ * `background-position: center bottom`），並疊加柔和漸層遮罩，
+ * 確保頂部 HUD 與底部卡片的文字對比度 >= 4.5:1。
+ *
  * @param {HTMLElement} sceneRoot
  * @param {string} theme
  */
@@ -102,7 +141,32 @@ export function applyTheme(sceneRoot, theme) {
     sceneRoot.style.setProperty("--scene-ridge", p.ridge || p.sky);
     sceneRoot.style.setProperty("--scene-midground", p.midground || p.sky);
     sceneRoot.style.setProperty("--scene-foreground", p.foreground || p.sky);
+    applySceneArt(sceneRoot, theme);
     injectVectorLayers(sceneRoot, theme, p);
+}
+
+/**
+ * 套用手繪場景圖到 sky 層。
+ *
+ * 以 CSS 變數傳遞背景圖（而非直接寫 `style.backgroundImage`），
+ * 讓 `base.css` 得以在同一處定義 `background-size: cover`、
+ * `background-position: center bottom` 與柔和漸層遮罩，
+ * 避免散落在 JS 與 CSS 兩地造成維護落差。
+ *
+ * @param {HTMLElement} sceneRoot
+ * @param {string} theme
+ */
+function applySceneArt(sceneRoot, theme) {
+    const rel = sceneArtUrl(theme);
+    let resolved = rel;
+    if (typeof document !== "undefined" && document.baseURI) {
+        try {
+            resolved = new URL(rel, document.baseURI).href;
+        } catch {
+            resolved = rel;
+        }
+    }
+    sceneRoot.style.setProperty("--scene-art", `url("${resolved}")`);
 }
 
 /**
@@ -124,7 +188,6 @@ function injectVectorLayers(sceneRoot, theme, p) {
         const svg = buildSceneLayerVector({
             layer: name,
             palette: { ...p, weather },
-            sceneId: theme,
             width: 1600,
             height: 600
         });

@@ -14,6 +14,7 @@ import { setMood } from "./character-render.js";
 import { burst } from "./particles.js";
 import { haptic } from "./haptics.js";
 import { playSfx } from "../audio/sfx.js";
+import { celebrateAnswer, celebrateLevel, magicTrail, trailEndpoints } from "./celebration.js";
 
 /**
  * 是否應降級動效。
@@ -43,11 +44,11 @@ function particleLayer() {
 /**
  * 答對回饋（Step 126）。
  *
- * 視覺：角色 happy + 慶祝粒子
+ * 視覺：角色 happy + 慶祝粒子 + 彩帶星芒 + 發光流星軌跡（T5）
  * 聽覺：清脆玻璃聲（glass.chime）
  * 觸覺：強烈 correct
  *
- * @param {{ revertAfter?: number, revertTo?: string }} [opts]
+ * @param {{ revertAfter?: number, revertTo?: string, sourceEl?: HTMLElement|null }} [opts]
  */
 export function feedbackCorrect(opts = {}) {
     const mount = charMount();
@@ -63,6 +64,26 @@ export function feedbackCorrect(opts = {}) {
         // A4：改用五角星形（繪本式），比圓點更有慶祝感
         burst(layer, { kind: "star", count: 16 });
     }
+
+    /*
+     * T5：彩帶星芒 + 從點選按鈕射向主角的發光流星軌跡。
+     * 兩者皆在無 canvas 環境（JSDOM）或 reduced-motion 下靜默降級。
+     */
+    const source = /** @type {HTMLElement|null} */ (opts.sourceEl || null);
+    const endpoints = trailEndpoints(source, mount);
+    if (endpoints) {
+        magicTrail(endpoints);
+    }
+    // 彩帶由被點選按鈕的位置噴出（無按鈕資訊則從下方中央）
+    const origin = source && typeof source.getBoundingClientRect === "function"
+        ? (() => {
+            const r = source.getBoundingClientRect();
+            const w = window.innerWidth || document.documentElement.clientWidth || 1;
+            const h = window.innerHeight || document.documentElement.clientHeight || 1;
+            return { x: Math.min(1, Math.max(0, (r.left + r.width / 2) / w)), y: Math.min(1, Math.max(0, (r.top + r.height / 2) / h)) };
+        })()
+        : { x: 0.5, y: 0.72 };
+    celebrateAnswer({ origin });
 
     // 序列進行中的小反應：短暫後還原
     if (typeof opts.revertAfter === "number" && mount) {
@@ -139,4 +160,7 @@ export function feedbackLevelComplete() {
     if (layer) {
         burst(layer, { kind: "firework", count: 30 });
     }
+
+    // T5：過關時觸發雙側柔和慶祝彩帶噴泉（無 canvas 環境時靜默降級）
+    celebrateLevel();
 }

@@ -67,6 +67,35 @@ function isVisible(el) {
 }
 
 /**
+ * T3：具備高品質繪本肖像的主角 id（對應 assets/art/heroes/<id>.webp）。
+ *
+ * 這 5 位主角在進關時改用繪本／3D 肖像呈現；
+ * 其餘 24 隻圖鑑恐龍維持既有 assets/characters/<id>.svg 契約。
+ */
+const HERO_PORTRAIT_IDS = new Set([
+    "santa",
+    "snowman",
+    "reindeer",
+    "dino-trex",
+    "dino-brachiosaurus"
+]);
+
+/**
+ * 取得某個搭檔角色「合法」的 .char__art src 集合。
+ *
+ * @param {string} companionId 搭檔角色 id
+ * @returns {string[]} 允許的 src 清單（皆為該角色的合法素材路徑）
+ */
+function allowedCompanionSrc(companionId) {
+    const id = String(companionId || "");
+    const allowed = [`./assets/characters/${id}.svg`];
+    if (HERO_PORTRAIT_IDS.has(id)) {
+        allowed.push(`./assets/art/heroes/${id}.webp`);
+    }
+    return allowed;
+}
+
+/**
  * 進入關卡並等待回合輸入開放。
  * @param {any} env
  * @param {number} levelId
@@ -218,6 +247,26 @@ async function playOneRound(env) {
     }
 
     return { ok: false, detail: "回合沒有任何可互動元素" };
+}
+
+/**
+ * 取出指定 orientation 的第一個 `@media` 區塊內容。
+ *
+ * 需支援複合條件（例如 `(orientation: landscape) and (max-height: 800px)`），
+ * 因此以「下一個 `@media` 或檔尾」作為區塊終點。
+ *
+ * @param {string} css 完整 CSS 文字
+ * @param {"portrait"|"landscape"} orientation 方向
+ * @returns {string} 區塊內容（找不到時為空字串）
+ */
+function mediaBlock(css, orientation) {
+    const re = new RegExp("@media[^\\{]*orientation\\s*:\\s*" + orientation + "[^\\{]*\\{", "i");
+    const m = css.match(re);
+    if (!m) return "";
+    const start = m.index + m[0].length;
+    const rest = css.slice(start);
+    const next = rest.search(/@media/i);
+    return next >= 0 ? rest.slice(0, next) : rest;
 }
 
 const CHECKS = [
@@ -924,9 +973,11 @@ const CHECKS = [
 
                 const art = env.document.querySelector("#santa-container .char__art");
                 const src = art?.getAttribute("src") || "";
-                const expected = `./assets/characters/${level.companion}.svg`;
-                if (src !== expected) {
-                    problems.push(`第 ${level.chapter} 章第 ${level.id} 關：src=${src} 期望=${expected}`);
+                // T3：主角改用繪本肖像（assets/art/heroes/<id>.webp），
+                // 其餘角色維持 assets/characters/<id>.svg。
+                const allowed = allowedCompanionSrc(level.companion);
+                if (!allowed.includes(src)) {
+                    problems.push(`第 ${level.chapter} 章第 ${level.id} 關：src=${src} 期望=${allowed.join(" 或 ")}`);
                 }
             }
 
@@ -1105,11 +1156,13 @@ const CHECKS = [
                 }
 
                 // .char__art 的 src 對應該關的 companion
+                // T3：主角改用繪本肖像（assets/art/heroes/<id>.webp），
+                // 其餘角色維持 assets/characters/<id>.svg。
                 const art = env.document.querySelector("#santa-container .char__art");
                 const src = art?.getAttribute("src") || "";
-                const expectedSrc = `./assets/characters/${level.companion}.svg`;
-                if (src !== expectedSrc) {
-                    problems.push(`第 ${level.chapter} 章搭檔不符：src=${src} 期望=${expectedSrc}`);
+                const allowedSrc = allowedCompanionSrc(level.companion);
+                if (!allowedSrc.includes(src)) {
+                    problems.push(`第 ${level.chapter} 章搭檔不符：src=${src} 期望=${allowedSrc.join(" 或 ")}`);
                 }
             }
 
@@ -1311,14 +1364,12 @@ const CHECKS = [
             const hasMobileWidth = /@media[^{]*max-width:\s*(480|600|768|820)px/i.test(css);
 
             // 直向斷點必須把 #tv-view 改為 flex column（避免 #bubble 裁切）
-            const portraitBlock = css.match(/@media\s*\([^)]*orientation:\s*portrait[^)]*\)\s*\{([\s\S]*?)\n\}/i);
-            const portraitBody = portraitBlock ? portraitBlock[1] : "";
+            const portraitBody = mediaBlock(css, "portrait");
             const tvFlex = /#tv-view[\s\S]{0,300}?flex-direction:\s*column/i.test(portraitBody);
             const bubbleRelative = /#bubble[\s\S]{0,300}?position:\s*relative/i.test(portraitBody);
 
             // 橫向斷點必須把控制區改為直向堆疊，且答案鈕不得斷行
-            const landscapeBlock = css.match(/@media\s*\([^)]*orientation:\s*landscape[^)]*\)\s*\{([\s\S]*?)\n\}/i);
-            const landscapeBody = landscapeBlock ? landscapeBlock[1] : "";
+            const landscapeBody = mediaBlock(css, "landscape");
             const controlsColumn = /#controls-view[\s\S]{0,300}?flex-direction:\s*column/i.test(landscapeBody);
             const optionNoWrap = /\.option-btn[\s\S]{0,200}?white-space:\s*nowrap/i.test(landscapeBody);
             const seqProgress = /\.seq-progress[\s\S]{0,200}?align-self:\s*center/i.test(landscapeBody);

@@ -281,6 +281,7 @@ function buildRoundCards(cards) {
         body.className = "visual-fallback__round-body";
 
         if (view.hasImage) {
+            // T2：真實 3D 動物圖（透明去背），清晰大張
             const img = document.createElement("img");
             img.className = "visual-fallback__round-art";
             img.src = view.image;
