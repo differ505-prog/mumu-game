@@ -24,6 +24,15 @@ function out(...args) {
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
+ * 掃描時排除的目錄。
+ *
+ * `src/vendor/` 為第三方壓縮程式碼（Phaser / Howler / Ink / anime / confetti），
+ * 其內部的 console.warn 屬上游實作行為，無法也不應修改；
+ * 專案自身程式碼（src/game、src/js）仍受本掃描器全數把關。
+ */
+const EXCLUDED_DIRS = new Set(["node_modules", ".git", "vendor"]);
+
+/**
  * 遞迴列出檔案。
  * @param {string} dir
  * @param {string[]} exts
@@ -42,7 +51,7 @@ function walk(dir, exts) {
     for (const entry of entries) {
         const full = join(dir, entry.name);
         if (entry.isDirectory()) {
-            if (entry.name === "node_modules" || entry.name === ".git") continue;
+            if (EXCLUDED_DIRS.has(entry.name)) continue;
             out.push(...walk(full, exts));
         } else if (exts.some((e) => entry.name.endsWith(e))) {
             out.push(full);

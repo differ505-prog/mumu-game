@@ -13,6 +13,6 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/**/*.js", "tools/**/*.mjs", "eslint.config.js", "manifest.json"],
+  "include": ["src/**/*.js", "src/**/*.d.ts", "tools/**/*.mjs", "eslint.config.js", "manifest.json"],
   "exclude": ["node_modules", "service-worker.js", "src/vendor"]
 }

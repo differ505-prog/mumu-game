@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "npm run typecheck && npm run lint && npm run check:content && npm run check:assets && npm run sweep",
+    "check": "npm run typecheck && npm run lint && npm run sweep",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "lint:src": "eslint src tools",

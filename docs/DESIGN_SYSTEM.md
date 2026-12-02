@@ -1,37 +1,26 @@
-# 木木遊戲 — 商業上市設計系統與微文案規範 (`docs/DESIGN_SYSTEM.md`)
+# 木木與星聲恐龍谷 — Phaser 3 繪本冒險設計系統 (`docs/DESIGN_SYSTEM.md`)
 
-> 單一事實來源（SSOT）：所有視覺與動效數值以 `src/styles/tokens.css` 為準，嚴禁裸寫色碼、px 間距或毫秒數，且不得更動既有 token 數值。
+> 本文件定義《木木與星聲恐龍谷》（Phaser 3 WebGL 互動繪本冒險）之視覺工藝、色彩系統、字級韻律、互動手感與商業微文案規範。
 
-## 1. 色彩體系（60 / 30 / 10 原則）
-- **60% 背景主調（冬夜安全感）**：`--bg-scene` (`#0a1a3c`)、`--bg-panel` (`#16294f`)、`--bg-elevated` (`#1d3358`)
-- **30% 內容與文字層級（高對比 >= 4.5:1）**：`--text-primary` (`#f7fbff`)、`--text-secondary` (`#cfe4f2`)、`--text-muted` (`#a9c6d8`)、`--border-soft` (`rgba(207, 228, 242, .22)`)
-- **10% 行動與回饋強調色**：
-  - 主 CTA / 聚焦框：`--accent-warm` (`#f1c40f`)、`--focus-ring` (`#f1c40f`)
-  - 次要互動：`--accent-cool` (`#2980b9`)
-  - 語意回饋：成功 `--c-green-500` (`#27ae60`)、溫和提示 `--c-amber-500` (`#f39c12`)、角色主題 `--c-dino-green` / `--c-dino-teal` / `--c-dino-amber`
-- **禁止事項**：禁止使用刺眼 AI 霓虹漸層或過重陰影；一律使用 `--mat-border-light`、`--mat-shadow-1`、`--mat-shadow-2`。
+## 1. 遊戲引擎與核心技術棧
+- **渲染引擎**：Phaser 3 (`./src/vendor/phaser.min.js`, WebGL/Canvas 60 FPS，Arcade Physics + Camera Follow/Zoom/Shake + Particle Emitters)
+- **音訊引擎**：Howler.js (`./src/vendor/howler.min.js`) 播放真實錄製樂器音檔（`./assets/audio/instruments/{marimba,music_box,harp}/{C5,D5,E5,G5,A5,C6}.mp3`），**嚴禁使用 8-bit 刺耳電子音或瀏覽器機械 TTS**。
+- **敘事風格**：Show, Don't Tell — 透過 Phaser 角色肢體彈跳、鏡頭推拉與超短漫畫泡泡（每句 ≤ 10 字）推進，**嚴禁 300 字長信說教彈窗**。
 
-## 2. 網格、圓角與字級韻律
-- **4px / 8px 間距網格**：`--s-1` (4px) 至 `--s-10` (40px)；按鈕間距至少 `--touch-gap` (8px)。
-- **圓角規範**：`--r-sm` (8px)、`--r-md` (12px)、`--r-lg` (20px)、`--r-full` (999px)。
-- **字級階梯**：`--fs-xs` (12px)、`--fs-sm` (14px)、`--fs-md` (16px)、`--fs-lg` (20px)、`--fs-xl` (26px)、`--fs-2xl` (32px)；字體採用 `--font-ui` 系統字體堆疊，嚴禁引入外部 CDN 字體。
-- **零 Emoji 原則**：全站所有圖示必須使用 `assets/icons/*.svg` 自繪 SVG，嚴禁使用 Unicode Emoji。
+## 2. 色彩體系（60 / 30 / 10 繪本雪夜與暖光）
+- **60% 世界背景（手繪繪本場景）**：深冬夜靛藍 `#0c1c3e`、柔和極光薄荷 `#5eead4`、溫暖雪地月白 `#e8f1fb`
+- **30% 介面與漫畫泡泡**：奶油羊皮紙白 `#fffaf0`（深棕墨線 `#3b2618`、對比度 >= 10:1）、深藍半透明玻璃 `rgba(12, 28, 62, 0.78)`
+- **10% 魔法互動與行動強調色**：
+  - 暖金星光（主 CTA／星光軌跡）：`#ffd166` / `#f59e0b`
+  - 音樂共鳴色盤：暖珊瑚 `#ff7b72`（蘑菇鼓手）、海藍薄荷 `#38bdf8`（號角海豹）、晶透冰紫 `#c084fc`（冰琴企鵝）、翠綠希望 `#4ade80`（三角龍夥伴）
 
-## 3. 互動狀態、多端斷點與無障礙（A11y）
-- **觸控熱區**：所有可點擊元件（`.control-btn`、`.mode-option`、`.level-btn`、`.tool-btn`、`.dex-card`、頁尾連結）須達 `>= 48×48 CSS px`（透過 `--touch-min` 或 padding/`::after` 擴充）。
-- **響應式斷點（`src/styles/responsive.css`）**：
-  - 直向手機（`orientation: portrait`，含 `375px` 寬度）：單欄佈局、禁止水平捲軸（`scrollWidth <= clientWidth`）。
-  - 橫向緊湊（`orientation: landscape` 且 `max-height: 800px`）：`--touch-min: 56px`，6 欄選項格。
-  - 寬螢幕（`min-width: 1200px`）：置中上限 `--content-max: 1100px`。
-- **動效與降級**：一律使用 `--t-instant` (80ms) 至 `--t-epic` (2000ms) 與 `--e-standard` / `--e-spring`；必須尊重 `prefers-reduced-motion` 與 `[data-reduced-motion="on"]`，禁止以 `setInterval` 驅動動畫。
-- **鍵盤與對話框**：全站支援 `Tab` / `Shift+Tab` / `Esc` 與 `:focus-visible`；`role="dialog"` 必須具備 Focus Trap，且首次家長同意閘不可按 `Esc` 繞過。
+## 3. 排版、字級韻律與觸控規範
+- **間距倍數**：嚴格遵循 `4px / 8px` 網格（`8 / 12 / 16 / 24 / 32px`）。
+- **字級階梯**：標題 `36–48px`（粗體圓潤描邊）、漫畫泡泡 `18–22px`、HUD 與按鈕 `16–20px`。
+- **觸控熱區**：畫布內所有可點物件（發聲生物、彩蛋樹、雪堆、HUD 按鈕）hit area 必須 `>= 56×56 CSS px`，支援滑鼠點擊、手機觸控與鍵盤方向鍵／`A`/`D`/`Space`/`Esc`。
+- **響應式適配**：採用 `Phaser.Scale.RESIZE` 或 `Phaser.Scale.ENVELOP / FIT` 全螢幕無黑邊響應（桌機 `1280×800` 與手機直向 `390×844`／橫向 `844×390` 皆完整可見、零裁切）。
 
-## 4. 極端邊界狀態標準
-- **Loading**：非同步面板（圖鑑、同意政策、評量）須顯示骨架屏（如 `.dex-entry--skeleton`）或明確載入狀態，禁止白屏。
-- **Empty**：尚無資料（未解鎖圖鑑、未施測評量）須顯示溫和引導文案與明確行動按鈕。
-- **Error / Offline**：任何子面板異常須由局部 Error Boundary 攔截並提供「重試」按鈕，嚴禁整頁白屏；離線時顯示 `.offline-notice` 友善提示。
-- **防連點鎖定**：送出、刪除資料、安裝 PWA 與評量提交按鈕在進行中必須設為 `disabled`（in-flight lock）。
-
-## 5. 商業級微文案規範（雙層語氣）
-- **兒童層（3–6 歲）**：零評量術語、零負面懲罰（答錯使用 `hint` 溫和引導，禁倒數／扣分／「答錯」驚嚇詞），動作詞簡短直覺（如「聽一聽」「換你了」）。
-- **家長層（信任與合規）**：誠實透明、清楚說明「資料僅儲存在本機裝置、無兒少定向廣告、可隨時撤回或刪除」；**嚴禁殘留 `TODO`、`Lorem ipsum`、`敬請期待`、`example.com` 或原始錯誤堆疊**。
+## 4. 商業級微互動與極端邊界規範
+- **Toyetic World（滿螢幕回饋）**：每次移動濺起雪粉、角色行走具 squash & stretch 彈跳、戳松樹會晃動掉鈴鐺與雪花、戳雪堆彈出彩蛋、每個發聲生物演奏時必同步發光＋音符粒子＋鏡頭微震／縮放。
+- **防呆與載入**：`BootScene` 呈現手繪星空進度條（零白屏）；任一音檔或貼圖遺失皆具安全 fallback，嚴禁拋出未捕捉例外；提供右上角獨立靜音／重玩／幫助（無障礙與操作說明）鈕。
+- **零佔位符**：嚴禁殘留 `TODO`、`Lorem ipsum`、Unicode Emoji 或幾何棒腿佔位圖。

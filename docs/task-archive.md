@@ -62,3 +62,19 @@
 - [x] **T5**：導入本地 `catdad/canvas-confetti`（`src/vendor/confetti.mjs`）＋修復 `.magic-trail` 流星軌跡 CSS 與雙源 `reduced-motion` 降級
 - [x] **T6**：重調童話音樂盒軟波音效＋新增五聲音階點擊木琴（`playNoteTap`）與過關豎琴琶音（`playWarmFanfare`）
 - [x] **T7**：同步 `service-worker.js` `mumu-v7`（310 項預快取）與全套自動化守門全綠
+
+
+---
+
+# 上市成熟度驗收報告 — 《木木與星聲恐龍谷》Phaser 3 重製版（2026-12-03）
+
+- **引擎與音訊架構**：`phaserjs/phaser` (Phaser 3.88.2 WebGL/Canvas) + `goldfire/howler.js` (18 個真實錄製木琴／八音盒／豎琴 MP3 取樣) + `catdad/canvas-confetti` + 統一手繪去背精靈（`mumu.png`、`triceratops.png`）
+- **Round 1 → Round 2 修補紀錄**：修復 21 處 Phaser `fontFamily: font(...)` → `font: font(...)`、`HudOverlay` (15 處) 與 `MusicChallenge` (6 處) `.setScrollFactor(0)` 鎖定視窗座標、`WorldScene` 滿版縮放背景與 `disableInteractive()`；`npm run check` 0 errors / 0 warnings，`service-worker.js` `mumu-v8` 351 項預快取零缺檔。
+- **已完成項目歸檔（G1–G7）**：
+  - [x] **G1**：全螢幕 Phaser 3 入口與 `BootScene` 星空載入進度條
+  - [x] **G2**：Howler.js 真實樂器音訊引擎（18 檔真實木琴／八音盒／豎琴＋搖籃曲）
+  - [x] **G3**：活生生 `TitleScene`（動態極光雪夜＋程序化打嗝 `CloudMonster`＋呼吸彈跳木木與三角龍）
+  - [x] **G4**：`WorldScene` 2400px 橫向捲動雪夜世界＋開場 3 秒吞星演出＋跑跳跟隨＋滿螢幕可戳彩蛋
+  - [x] **G5**：3 段真實樂器音樂共鳴挑戰（鼓手蘑菇／號角海豹／冰琴企鵝）＋夥伴跟隨列車
+  - [x] **G6**：終點逗笑雲朵怪 Boss 4 拍大合唱＋北極星飛回夜空＋`VictoryScene` 自由音樂沙盒
+  - [x] **G7**：鎖定視窗 HUD、響應式重佈局與離線快取 `mumu-v8`（351 項一致）

@@ -8,7 +8,7 @@
  *   其餘資源 cache-first 並背景更新
  */
 
-const CACHE_NAME = "mumu-v7";
+const CACHE_NAME = "mumu-v8";
 
 /** 預快取清單（Step 129：與磁碟實際檔案完全一致）。 */
 const PRECACHE = [
@@ -331,6 +331,61 @@ const PRECACHE = [
     "./src/vendor/ink.mjs",
     "./src/vendor/zzfx.js",
     "./content/voice-clips.json",
+
+    /*
+     * G7：Phaser 3 商業繪本冒險重製 —— 引擎與真實樂器音訊。
+     * （全部為本地檔案，零 CDN；離線即可完整遊玩）
+     */
+    "./src/vendor/phaser.min.js",
+    "./src/vendor/howler.min.js",
+    "./src/styles/game.css",
+    "./src/game/main.js",
+    "./src/game/constants.js",
+    "./src/game/audio/sound-engine.js",
+    "./src/game/scenes/BootScene.js",
+    "./src/game/scenes/TitleScene.js",
+    "./src/game/scenes/WorldScene.js",
+    "./src/game/scenes/VictoryScene.js",
+    "./src/game/entities/CloudMonster.js",
+    "./src/game/systems/MusicChallenge.js",
+    "./src/game/ui/ComicBubble.js",
+    "./src/game/ui/HudOverlay.js",
+
+    /*
+     * G7：遊戲精靈（透明去背 PNG，10 張）
+     */
+    "./assets/game/sprites/mumu.png",
+    "./assets/game/sprites/triceratops.png",
+    "./assets/game/sprites/critter-mushroom.png",
+    "./assets/game/sprites/critter-seal.png",
+    "./assets/game/sprites/critter-penguin.png",
+    "./assets/game/sprites/prop-tree.png",
+    "./assets/game/sprites/prop-bell.png",
+    "./assets/game/sprites/prop-egg.png",
+    "./assets/game/sprites/prop-star.png",
+    "./assets/game/sprites/prop-note.png",
+
+    /*
+     * G7：真實錄製樂器音檔（3 樂器 × 6 音符 = 18 檔）
+     */
+    "./assets/audio/instruments/marimba/C5.mp3",
+    "./assets/audio/instruments/marimba/D5.mp3",
+    "./assets/audio/instruments/marimba/E5.mp3",
+    "./assets/audio/instruments/marimba/G5.mp3",
+    "./assets/audio/instruments/marimba/A5.mp3",
+    "./assets/audio/instruments/marimba/C6.mp3",
+    "./assets/audio/instruments/music_box/C5.mp3",
+    "./assets/audio/instruments/music_box/D5.mp3",
+    "./assets/audio/instruments/music_box/E5.mp3",
+    "./assets/audio/instruments/music_box/G5.mp3",
+    "./assets/audio/instruments/music_box/A5.mp3",
+    "./assets/audio/instruments/music_box/C6.mp3",
+    "./assets/audio/instruments/harp/C5.mp3",
+    "./assets/audio/instruments/harp/D5.mp3",
+    "./assets/audio/instruments/harp/E5.mp3",
+    "./assets/audio/instruments/harp/G5.mp3",
+    "./assets/audio/instruments/harp/A5.mp3",
+    "./assets/audio/instruments/harp/C6.mp3",
 ];
 
 /**

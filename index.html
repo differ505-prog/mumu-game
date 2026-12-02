@@ -5,220 +5,81 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0a1a3c">
-    <meta name="description" content="幼兒聽覺辨識與認知訓練遊戲：六個認知動詞、24 隻恐龍圖鑑與六章故事。">
+    <meta name="description" content="木木與星聲恐龍谷：幼兒互動繪本冒險遊戲。用真實樂器音階與木木、恐龍夥伴一起找回被雲朵怪吞掉的北極星。">
     <meta name="referrer" content="no-referrer">
     <!--
         CSP：frame-ancestors 僅能以 HTTP 標頭設定，寫在 meta 內會被瀏覽器忽略
         並於 Console 噴出警告，故此處不宣告（改由伺服器標頭 / _headers 設定）。
     -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-    <title>木木遊戲：聖誕小幫手 | Santa's Little Helper</title>
+    <title>木木遊戲：木木與星聲恐龍谷 | Mumu and the Star-Song Valley</title>
 
-    <!-- Open Graph（Step 168）-->
+    <!-- Open Graph -->
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="木木遊戲">
+    <meta property="og:site_name" content="木木與星聲恐龍谷">
     <meta property="og:locale" content="zh_TW">
     <meta property="og:locale:alternate" content="en_US">
-    <meta property="og:title" content="木木遊戲：聖誕小幫手 | 幼兒語音覺辨與認知訓練">
-    <meta property="og:description" content="六種認知玩法、24 隻恐龍圖鑑，陪伴 3–6 歲幼兒練習語音覺辨、序列記憶與節奏模仿的家長友善學習遊戲。">
+    <meta property="og:title" content="木木與星聲恐龍谷 | 幼兒互動繪本冒險">
+    <meta property="og:description" content="用真實樂器音階與恐龍夥伴一起找回被雲朵怪吞掉的北極星。">
     <meta property="og:image" content="./icon-512.png">
     <meta property="og:image:width" content="512">
     <meta property="og:image:height" content="512">
-    <meta property="og:image:alt" content="聖誕小幫手遊戲主視覺">
+    <meta property="og:image:alt" content="木木與星聲恐龍谷遊戲主視覺">
     <meta property="og:url" content="./index.html">
 
-    <!-- Twitter Card（Step 168）-->
+    <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="木木遊戲：聖誕小幫手 | 幼兒語音覺辨與認知訓練">
-    <meta name="twitter:description" content="六種認知玩法、24 隻恐龍圖鑑，陪伴 3–6 歲幼兒練習語音覺辨、序列記憶與節奏模仿。">
+    <meta name="twitter:title" content="木木與星聲恐龍谷 | 幼兒互動繪本冒險">
+    <meta name="twitter:description" content="用真實樂器音階與恐龍夥伴一起找回被雲朵怪吞掉的北極星。">
     <meta name="twitter:image" content="./icon-512.png">
-    <meta name="twitter:image:alt" content="聖誕小幫手遊戲主視覺">
+    <meta name="twitter:image:alt" content="木木與星聲恐龍谷遊戲主視覺">
 
-    <!-- Canonical（Step 168）-->
     <link rel="canonical" href="./index.html">
-
     <link rel="manifest" href="./manifest.json">
     <link rel="icon" href="./icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="./icon-192.png">
 
-    <link rel="stylesheet" href="./src/styles/tokens.css">
-    <link rel="stylesheet" href="./src/styles/base.css">
-    <link rel="stylesheet" href="./src/styles/components.css">
-    <link rel="stylesheet" href="./src/styles/motion.css">
-    <link rel="stylesheet" href="./src/styles/responsive.css">
-    <link rel="stylesheet" href="./src/styles/a11y.css">
+    <link rel="stylesheet" href="./src/styles/game.css">
 </head>
 
 <body>
-    <!-- 場景層（5 層視差，Step 23 建立內容） -->
-    <div id="scene" aria-hidden="true">
-        <div class="scene__layer" data-layer="sky"></div>
-        <div class="scene__layer" data-layer="ridge"></div>
-        <div class="scene__layer" data-layer="midground"></div>
-        <div class="scene__layer" data-layer="character"></div>
-        <div class="scene__layer" data-layer="foreground"></div>
+    <!--
+        G1：全螢幕 Phaser 3 遊戲殼。
+        #game-root 撐滿可視區（含 iOS 安全區），Phaser 以 RESIZE 模式繪製。
+    -->
+    <div id="game-root">
+        <div id="game-canvas-host" role="img"
+             aria-label="木木與星聲恐龍谷互動遊戲畫面，請使用鍵盤方向鍵或滑鼠操作"></div>
     </div>
-
-    <!-- 單一狀態列（Step 40 建立內容） -->
-    <header id="hud" role="status" aria-live="off">
-        <div class="hud__chapter"></div>
-        <div class="hud__level"></div>
-        <div class="hud__score"></div>
-        <div class="hud__medals"></div>
-    </header>
-
-    <!-- PWA 安裝引導（Step 167） -->
-    <div id="pwa-install-root" class="overlay hidden"></div>
-
-    <!-- 首次啟動同意閘（Step 133）：未取得法定代理人家長同意前不得進入遊戲 -->
-    <div id="consent-gate-root" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="consent-gate-title"></div>
 
     <!--
-        裝置方向：直向（portrait）已完整支援單欄遊玩，
-        不再鎖死畫面要求轉橫，故此處不設方向鎖定遮罩。
+        載入失敗／無 JS 时的友善錯誤恢復卡。
+        由 src/game/main.js 隱藏；JS 未執行或初始化失敗時保持可見。
     -->
-
-    <!-- 開始畫面 -->
-    <div id="start-overlay" class="overlay">
-        <!--
-            T3：改用繪本肖像（assets/art/heroes/santa.webp）圓形暖金相框，
-            取代原本的陽春幾何 SVG 聖誕老人。
-        -->
-        <div class="overlay-icon overlay-icon--medallion" aria-hidden="true">
-            <span class="overlay-icon__glow"></span>
-            <img
-                class="overlay-icon__art"
-                src="./assets/art/heroes/santa.webp"
-                alt=""
-                width="180"
-                height="180"
-                decoding="async"
-            />
+    <div id="game-error" role="alert" aria-live="assertive" hidden>
+        <div class="game-error__card">
+            <h1 class="game-error__title">星星還沒醒來</h1>
+            <p class="game-error__text" id="game-error-text">
+                遊戲載入時遇到問題，請重新整理再試一次。
+            </p>
+            <button class="game-error__btn" id="game-error-retry" type="button">重新整理</button>
         </div>
-        <h1>聖誕小幫手</h1>
-        <p>Santa's Little Helper</p>
-        <!--
-            W4：主 CTA 為真正的按鈕（高對比暖金底、深藍粗體字），
-            不再是平淡純文字；點擊範圍 >= 52px 高度。
-        -->
-        <button class="overlay-cta" id="start-cta" type="button">點擊開始</button>
     </div>
 
-    <!-- 角色選擇 -->
-    <div id="character-select-overlay" class="overlay hidden">
-        <h1>選擇角色</h1>
-        <p>Choose Your Character</p>
-        <div class="mode-options" id="character-options"></div>
+    <!--
+        離線提示：Service Worker 未就緒時顯示（純資訊，不阻擋遊戲）。
+    -->
+    <div id="offline-notice" class="offline-notice" role="status" aria-live="polite" hidden>
+        離線模式：資產已從本機快取載入。
     </div>
 
-    <!-- 玩法選擇 -->
-    <div id="mode-select-overlay" class="overlay hidden">
-        <h1>選擇玩法</h1>
-        <p>Choose Your Adventure</p>
-        <div class="mode-options" id="verb-options"></div>
-    </div>
+    <!-- 螢幕閱讀器即時區（Phaser 為 canvas，語意資訊由 ARIA live 區承載） -->
+    <div id="sr-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
-    <!-- 關卡地圖 -->
-    <div id="levelmap-root" class="overlay hidden"></div>
-
-    <!-- 恐龍圖鑑 -->
-    <div id="dex-root" class="overlay hidden"></div>
-
-    <!-- 家長報告 -->
-    <div id="parent-report-root" class="overlay hidden"></div>
-
-    <!-- 成效評估 -->
-    <div id="assessment-root" class="overlay hidden"></div>
-
-    <!-- 音量設定 -->
-    <div id="audio-settings-root" class="overlay hidden"></div>
-
-    <!-- 無障礙偏好設定 -->
-    <div id="a11y-root" class="overlay hidden"></div>
-
-    <!-- 分享成果卡 -->
-    <div id="share-root" class="overlay hidden"></div>
-
-    <!-- 教學流程 -->
-    <div id="tutorial-root" class="overlay hidden"></div>
-
-    <!-- 劇情過場 -->
-    <div id="story-root" class="overlay hidden"></div>
-
-    <!-- 關卡完成 -->
-    <div id="level-up-overlay" class="overlay hidden">
-        <div class="overlay-icon" aria-hidden="true">
-            <svg width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
-                stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 3l2.5 5.5L20 9.5l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-1z" />
-            </svg>
-        </div>
-        <h1 id="level-up-text">過關了！</h1>
-    </div>
-
-    <!-- 音訊（來源由 Step 27 的 music.json 動態指定） -->
-    <audio id="bgm-player" loop preload="none"></audio>
-    <audio id="ambience-player" loop preload="none"></audio>
-
-    <main id="game-container">
-        <div id="tv-view">
-            <div id="snow-container" aria-hidden="true"></div>
-
-            <div id="turn-signal" aria-hidden="true"></div>
-
-            <div id="status-text" role="status" aria-live="polite"></div>
-            <div id="combo-step-indicator" class="hidden"></div>
-            <div id="mode-indicator"></div>
-
-            <div id="level-complete-container" class="hidden">
-                <button id="next-level-btn" class="level-btn" type="button">下一關</button>
-                <button id="replay-level-btn" class="level-btn" type="button">再玩一次</button>
-                <button id="back-to-map-btn" class="level-btn level-btn--secondary" type="button">回到地圖</button>
-            </div>
-
-            <div id="santa-container">
-                <img id="character-img" alt="角色" src="" hidden />
-            </div>
-
-            <!--
-                氣泡獨立於 #santa-container —— renderCharacter() 會覆寫
-                #santa-container.innerHTML，若氣泡在其內部會被一併清掉（F5／DOM 契約）。
-            -->
-            <div id="bubble">
-                <div id="bubble-content" class="prompt-content"></div>
-            </div>
-
-            <!--
-                隊伍列（Step 124）：讓收集成果在遊戲中看得見。
-                由 progress.unlockedDex 驅動；未解鎖者以剪影呈現，
-                且不顯示未解鎖的數量。
-            -->
-            <div id="team-dock" aria-label="我的隊伍"></div>
-        </div>
-
-        <div id="controls-view"></div>
-    </main>
-
-    <!-- 工具列 -->
-    <nav id="toolbar" role="toolbar" aria-label="遊戲工具">
-        <button id="back-to-map-tool-btn" class="tool-btn" type="button" aria-label="回地圖">
-            <img src="./assets/icons/map.svg" alt="" width="24" height="24" />
-        </button>
-        <button id="music-control-btn" class="tool-btn" type="button" aria-label="音樂">
-            <img src="./assets/icons/music.svg" alt="" width="24" height="24" />
-        </button>
-        <button id="replay-btn" class="tool-btn" type="button" aria-label="重播">
-            <img src="./assets/icons/replay.svg" alt="" width="24" height="24" />
-        </button>
-        <button id="slow-mode-btn" class="tool-btn" type="button" aria-label="慢速模式">
-            <img src="./assets/icons/slow.svg" alt="" width="24" height="24" />
-        </button>
-        <button id="settings-btn" class="tool-btn" type="button" aria-label="設定">
-            <img src="./assets/icons/settings.svg" alt="" width="24" height="24" />
-        </button>
-    </nav>
-
-    <!-- 頁尾：隱私權／服務條款／版本號／聯絡信箱（Step 168）-->
+    <!--
+        頁尾：隱私權／服務條款／版本號／聯絡信箱。
+        以低調半透明樣式疊在畫面上（Phaser 畫布佔滿視窗，故採 fixed 定位）。
+    -->
     <footer id="app-footer" class="app-footer" aria-label="關於與法律資訊">
         <nav class="app-footer__links" aria-label="法律與支援">
             <a class="app-footer__link" id="footer-privacy" href="./content/privacy.zh-TW.md"
@@ -235,12 +96,22 @@
         </p>
     </footer>
 
-    <!-- 提示訊息層 -->
-    <div id="toast-layer" aria-live="polite" aria-atomic="true"></div>
-    <!-- 螢幕閱讀器即時區 -->
-    <div id="sr-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <!--
+        載入順序（皆為本地檔案，零 CDN）：
+        1. Phaser 3.88.2（全域 Phaser）
+        2. Howler.js（全域 Howl / Howler）
+        3. 遊戲進入點（ES module）
+    -->
+    <script src="./src/vendor/phaser.min.js"></script>
+    <script src="./src/vendor/howler.min.js"></script>
+    <script type="module" src="./src/game/main.js"></script>
 
-    <script type="module" src="./src/js/main.js"></script>
+    <noscript>
+        <div class="game-error__card game-error__card--inline">
+            <h1 class="game-error__title">需要開啟 JavaScript</h1>
+            <p class="game-error__text">這個繪本冒險需要 JavaScript 才能運作，請在瀏覽器設定中開啟後重新整理。</p>
+        </div>
+    </noscript>
 </body>
 
 </html>

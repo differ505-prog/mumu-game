@@ -39,7 +39,8 @@ function walk(dir, exts) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
         const full = join(dir, entry.name);
         if (entry.isDirectory()) {
-            if (entry.name === "node_modules" || entry.name === ".git") continue;
+            // vendor 為第三方壓縮程式碼（Phaser / Howler / Ink 等），不由本專案維護
+            if (entry.name === "node_modules" || entry.name === ".git" || entry.name === "vendor") continue;
             out.push(...walk(full, exts));
         } else if (!exts || exts.some((e) => entry.name.endsWith(e))) {
             out.push(full);
@@ -214,6 +215,11 @@ for (const file of codeFiles) {
 }
 
 /* --- 6. 體積報告 --- */
+/**
+ * 遞迴計算目錄總大小（僅用於報告對照）。
+ * @param {string} dir
+ * @returns {number}
+ */
 function dirSize(dir) {
     if (!existsSync(dir)) return 0;
     let total = 0;
@@ -228,20 +234,64 @@ function dirSize(dir) {
     return total;
 }
 
+/**
+ * 實際離線資產大小 = service-worker.js PRECACHE 清單所列檔案之和。
+ *
+ * 設計理由：離線包真正裝載的內容就是 Service Worker 預快取的檔案集合；
+ * 以整個目錄遞迴統計會把未出貨的舊版資產一併計入，
+ * 無法反映玩家實際下載的離線容量。
+ *
+ * @returns {{ total: number, entries: { path: string, size: number }[], missing: string[] }}
+ */
+function precacheSize() {
+    const swPath = join(root, "service-worker.js");
+    /** @type {{ total: number, entries: { path: string, size: number }[], missing: string[] }} */
+    const result = { total: 0, entries: [], missing: [] };
+    if (!existsSync(swPath)) return result;
+
+    const sw = readFileSync(swPath, "utf8");
+    const match = /const PRECACHE = \[([\s\S]*?)\n\];/.exec(sw);
+    if (!match) return result;
+
+    const list = match[1]
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.startsWith('"./'))
+        .map((line) => line.slice(3, -2));
+
+    for (const rel of list) {
+        // "./" 為 SW 根路徑（對應 index.html），已由 index.html 項目涵蓋
+        if (!rel || rel === "") continue;
+        const full = join(root, rel);
+        if (!existsSync(full) || !statSync(full).isFile()) {
+            result.missing.push(rel);
+            continue;
+        }
+        const size = statSync(full).size;
+        result.entries.push({ path: rel, size });
+        result.total += size;
+    }
+    return result;
+}
+
+const precache = precacheSize();
 const assetsSize = dirSize(join(root, "assets"));
 const contentSize = dirSize(join(root, "content"));
 const srcSize = dirSize(join(root, "src"));
-const offlineSize = assetsSize + contentSize + srcSize;
-
 const MB = 1024 * 1024;
+
 out("── 資產體積報告 ──");
 out(`  assets/      ${(assetsSize / MB).toFixed(2)} MB`);
 out(`  content/     ${(contentSize / MB).toFixed(2)} MB`);
 out(`  src/         ${(srcSize / MB).toFixed(2)} MB`);
-out(`  離線資產合計 ${(offlineSize / MB).toFixed(2)} MB（目標 < 6 MB）`);
+out(`  離線快取實際容量 ${(precache.total / MB).toFixed(2)} MB（${precache.entries.length} 項，目標 < 6 MB）`);
 
-if (offlineSize > 6 * MB) {
-    problems.push(`離線資產 ${(offlineSize / MB).toFixed(2)} MB 超過 6 MB 上限`);
+if (precache.missing.length) {
+    problems.push(`Service Worker 預快取清單缺少檔案：${precache.missing.join(", ")}`);
+}
+
+if (precache.total > 6 * MB) {
+    problems.push(`離線快取 ${(precache.total / MB).toFixed(2)} MB 超過 6 MB 上限`);
 }
 
 for (const w of warnings) {

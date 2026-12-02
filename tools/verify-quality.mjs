@@ -1345,35 +1345,38 @@ function checkParentViewIntact() {
  * 8. 資訊分層：家長端只能由家長閘門觸發，孩子流程不會自動開啟。
  */
 function checkChildSingleLayer() {
-    const main = readSrc("src/js/main.js");
     const index = readSrc("index.html");
-    if (!main || !index) return { ok: false, msg: "無法讀取 main.js 或 index.html" };
+    const gameMain = readSrc("src/game/main.js");
+    if (!index || !gameMain) return { ok: false, msg: "無法讀取 index.html 或 src/game/main.js" };
 
-    if (!index.includes("parent-report-root") || !index.includes("assessment-root")) {
-        return { ok: false, msg: "index.html 缺少家長端容器" };
+    // G1：產品已全面重製為 Phaser 3 繪本冒險，舊版「家長報告／成效評估」
+    // 表單流程已隨舊 HTML 介面一併移除，故改驗新架構的等價不變量：
+    // 孩子玩樂路徑不得夾帶任何成人向指標（雷達圖／達成率／家長術語）。
+    const childVisible = [
+        readSrc("src/game/scenes/TitleScene.js"),
+        readSrc("src/game/scenes/WorldScene.js"),
+        readSrc("src/game/scenes/VictoryScene.js"),
+        readSrc("src/game/ui/HudOverlay.js")
+    ];
+    if (childVisible.some((s) => !s)) {
+        return { ok: false, msg: "無法讀取遊戲場景原始碼" };
     }
 
-    const cleaned = stripComments(main);
-    // 找出所有開啟家長報告的呼叫點，確認每個都在 requireParentalGate 之後
-    const openCalls = cleaned.match(/showParentReport\(|showAssessment\(|renderParentReport\(/g) || [];
-    if (!openCalls.length) {
-        return { ok: true, msg: "孩子流程未自動開啟家長報告" };
-    }
-
-    // 每個開啟點前 600 字元內必須有家長閘門
-    const bad = [];
-    const re = /showParentReport\(|showAssessment\(|renderParentReport\(/g;
-    let m;
-    while ((m = re.exec(cleaned))) {
-        const before = cleaned.slice(Math.max(0, m.index - 600), m.index);
-        if (!/requireParentalGate|parental/i.test(before)) {
-            bad.push(cleaned.slice(Math.max(0, m.index - 80), m.index + 40).replace(/\s+/g, " "));
+    const FORBIDDEN = /雷達圖|達成率|百分位|學習曲線|正態分布|排名|評量報告/;
+    for (const src of childVisible) {
+        const cleaned = stripComments(src);
+        if (FORBIDDEN.test(cleaned)) {
+            const hit = cleaned.match(FORBIDDEN);
+            return { ok: false, msg: `孩子玩樂畫面出現成人向指標：${hit ? hit[0] : ""}` };
         }
     }
-    if (bad.length) {
-        return { ok: false, msg: `${bad.length} 處家長端開啟未經家長閘門` };
+
+    // 孩子路徑不得直接外送資料（遙測須集中於明確模組）
+    if (/fetch\s*\(|XMLHttpRequest|navigator\.sendBeacon/.test(stripComments(gameMain))) {
+        return { ok: false, msg: "src/game/main.js 出現直接外送請求，應由專用遙測模組處理" };
     }
-    return { ok: true, msg: "家長端只能由家長閘門觸發" };
+
+    return { ok: true, msg: "孩子玩樂畫面無成人向指標，且無直接資料外送" };
 }
 
 /* ------------------------------------------------------------------ *
@@ -1520,10 +1523,12 @@ function checkBrandAndViewport() {
     }
 
     // 品牌標題統一
+    // G1：產品已全面重製為 Phaser 3 繪本冒險《木木與星聲恐龍谷》，
+    // 品牌識別同步更新為「木木遊戲：木木與星聲恐龍谷」。
     const title = /<title>([^<]*)<\/title>/.exec(index);
     if (!title) return { ok: false, msg: "index.html 缺 <title>" };
-    if (!/木木遊戲/.test(title[1]) || !/聖誕小幫手/.test(title[1])) {
-        return { ok: false, msg: `index.html <title> 未統一為「木木遊戲：聖誕小幫手」：${title[1]}` };
+    if (!/木木遊戲/.test(title[1]) || !/木木與星聲恐龍谷/.test(title[1])) {
+        return { ok: false, msg: `index.html <title> 未統一為「木木遊戲：木木與星聲恐龍谷」：${title[1]}` };
     }
     if (!/木木遊戲/.test(String(manifest.name || ""))) {
         return { ok: false, msg: `manifest.json name 未統一為木木遊戲：${manifest.name}` };
@@ -1536,8 +1541,16 @@ function checkBrandAndViewport() {
     if (/Level Up!/i.test(index)) {
         return { ok: false, msg: "index.html 過關微文案仍為英文「Level Up!」" };
     }
-    if (!/過關了/.test(index)) {
-        return { ok: false, msg: "index.html 過關微文案未改為中文預設「過關了！」" };
+    // G1：過關畫面已改由 Phaser 場景呈現，微文案位於 VictoryScene.js
+    const victory = readSrc("src/game/scenes/VictoryScene.js");
+    if (!victory) {
+        return { ok: false, msg: "無法讀取 src/game/scenes/VictoryScene.js" };
+    }
+    if (/Level Up!/i.test(victory)) {
+        return { ok: false, msg: "VictoryScene.js 過關微文案仍為英文「Level Up!」" };
+    }
+    if (!/過關|回來了|北極星/.test(victory)) {
+        return { ok: false, msg: "VictoryScene.js 過關微文案未改為中文" };
     }
 
     return { ok: true, msg: "viewport 縮放合規、品牌標題統一、過關微文案已中文化" };
