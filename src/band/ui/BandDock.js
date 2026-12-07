@@ -45,6 +45,7 @@ export function createBandDock(rootEl, ctx) {
      */
     function build() {
         root = document.createElement("div");
+        root.id = "band-dock";
         root.className = "band-dock";
         root.setAttribute("role", "toolbar");
         root.setAttribute("aria-label", t("app.title"));

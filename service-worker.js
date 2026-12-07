@@ -8,7 +8,7 @@
  *   其餘資源 cache-first 並背景更新
  */
 
-const CACHE_NAME = "mumu-band-v1";
+const CACHE_NAME = "mumu-band-v2";
 
 /** 預快取清單（Step 129：與磁碟實際檔案完全一致）。 */
 const PRECACHE = [

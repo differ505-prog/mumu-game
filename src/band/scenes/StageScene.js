@@ -368,7 +368,9 @@ export default class StageScene extends Phaser.Scene {
      */
     groundY() {
         const h = this.scale.height;
-        return this.barMode ? h - 62 : Math.min(h - 120, h * 0.82);
+        if (this.barMode) return h - 56;
+        // 留出底部 BandDock 空間，讓 6 隻恐龍完全站在樂手列上方雪地上
+        return Math.max(210, h - Math.max(255, Math.round(h * 0.36)));
     }
 
     /**
@@ -570,7 +572,7 @@ export default class StageScene extends Phaser.Scene {
             }
         }
         this.weatherParticles.length = 0;
-        const count = this.barMode ? 26 : 60;
+        const count = this.barMode ? 14 : 26;
         const color = (WEATHERS[weatherId] || WEATHERS.snow).color;
         for (let i = 0; i < count; i++) {
             const x = Phaser.Math.Between(0, this.scale.width);
@@ -784,12 +786,18 @@ export default class StageScene extends Phaser.Scene {
     spawnEggProgress(progress, dinoId) {
         const p = Math.min(1, Math.max(0, Number(progress) || 0));
         this.eggProgress = p;
-        if (!this.eggView) {
+        const needCreate = !this.eggView;
+        if (needCreate) {
             const gfx = this.add.graphics().setDepth(30);
             const ring = this.add.graphics().setDepth(31);
             const glow = this.add.circle(0, 0, 26, 0xfff3b0, 0.22).setDepth(29);
-            this.eggView = { gfx, ring, glow, dinoId: null };
+            this.eggView = { gfx, ring, glow, dinoId: null, lastDrawn: -1 };
         }
+        // 節流重繪：每變化 >= 1% 才重建矢量路徑，避免 60fps 過度重繪
+        if (!needCreate && this.eggView.dinoId === dinoId && Math.abs(p - (this.eggView.lastDrawn || 0)) < 0.01) {
+            return;
+        }
+        this.eggView.lastDrawn = p;
         const positions = this.slotPositions();
         const pos = positions[Math.floor(positions.length / 2)];
         const x = pos.x;

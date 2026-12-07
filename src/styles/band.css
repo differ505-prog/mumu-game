@@ -69,6 +69,11 @@ body.band-app {
 }
 
 /* ---------- BandDock：底部樂手列 ---------- */
+/* 強制保留 HTML hidden 屬性語意（不得被 flex 蓋掉） */
+[hidden] {
+    display: none !important;
+}
+
 .band-dock {
     position: absolute;
     left: 0;
@@ -76,11 +81,9 @@ body.band-app {
     bottom: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--band-s-2);
-    padding: var(--band-s-2) var(--band-s-4) var(--band-s-3);
-    background: linear-gradient(to top, rgba(12, 24, 52, 0.92), rgba(12, 24, 52, 0.55) 70%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    gap: 6px;
+    padding: 8px var(--band-s-4) 10px;
+    background: linear-gradient(to top, rgba(10, 20, 44, 0.95), rgba(12, 24, 52, 0.84) 82%, rgba(12, 24, 52, 0.58));
     border-top: 1px solid var(--band-border);
     transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
 }
@@ -196,13 +199,13 @@ body.band-app {
 .band-card {
     position: relative;
     flex: 0 0 auto;
-    width: 92px;
+    width: 82px;
     min-height: var(--band-touch);
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: var(--band-s-1);
-    padding: var(--band-s-2);
+    padding: 6px;
     border-radius: var(--band-r-md);
     border: 1px solid var(--band-border);
     background: var(--band-glass);
@@ -239,8 +242,8 @@ body.band-app {
 }
 
 .band-card__avatar {
-    width: 40px;
-    height: 40px;
+    width: 32px;
+    height: 32px;
 }
 
 .band-card__name {
@@ -268,9 +271,7 @@ body.band-app {
     position: absolute;
     inset: 0;
     display: flex;
-    background: rgba(5, 12, 30, 0.55);
-    backdrop-filter: blur(3px);
-    -webkit-backdrop-filter: blur(3px);
+    background: rgba(5, 12, 30, 0.65);
     z-index: var(--band-z-overlay);
 }
 
@@ -284,10 +285,8 @@ body.band-app {
     height: 100%;
     overflow-y: auto;
     padding: var(--band-s-5);
-    background: var(--band-glass);
+    background: rgba(12, 24, 52, 0.94);
     border-left: 1px solid var(--band-border);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
     display: flex;
     flex-direction: column;
     gap: var(--band-s-5);
@@ -463,10 +462,8 @@ body.band-app {
     gap: var(--band-s-2);
     padding: var(--band-s-2) var(--band-s-3);
     border-radius: var(--band-r-full);
-    background: var(--band-glass);
+    background: rgba(12, 24, 52, 0.88);
     border: 1px solid var(--band-border);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
     font-size: 13px;
 }
 

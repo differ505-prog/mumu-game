@@ -164,6 +164,16 @@ const locales = loadLocales();
     check(base.length > 0, "紅線3a：語系檔非空", `實際 ${base.length} keys`);
     check(mismatch === "", "紅線3b：4 語系 Key 集合完全一致", `不一致 ${mismatch}`);
     check(emptyValue === "", "紅線3c：無空字串翻譯", `空值 ${emptyValue}`);
+
+    /** @type {string[]} */
+    const missingDinoKeys = [];
+    for (const d of DINOS) {
+        for (const loc of LOCALES) {
+            if (!locales[loc]["dino." + d.id + ".name"]) missingDinoKeys.push(loc + ":dino." + d.id + ".name");
+            if (!locales[loc]["dino." + d.id + ".story"]) missingDinoKeys.push(loc + ":dino." + d.id + ".story");
+        }
+    }
+    check(missingDinoKeys.length === 0, "紅線3d：24 隻恐龍 4 語系名稱與故事齊全", missingDinoKeys.slice(0, 6).join(", "));
 }
 
 // ── 紅線 4：原始碼潔淨度掃描 ──
