@@ -30,5 +30,16 @@ export default [
       sourceType: "script",
       globals: { ...globals.serviceworker, ...globals.browser }
     }
+  },
+  {
+    files: ["electron/**/*.cjs"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "commonjs",
+      globals: { ...globals.node }
+    },
+    rules: {
+      "no-console": "off"
+    }
   }
 ];

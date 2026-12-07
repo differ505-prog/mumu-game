@@ -106,7 +106,7 @@ export default class MusicChallenge {
     createPads() {
         const w = this.scene.scale.width;
         const h = this.scene.scale.height;
-        const notes = this.melody.slice(0, 4);
+        const notes = [...new Set(this.melody)].slice(0, 4);
         const padSize = Math.max(68, Math.min(96, (w - 80) / notes.length - 16));
         const gap = 18;
         const totalW = notes.length * padSize + (notes.length - 1) * gap;
@@ -178,8 +178,10 @@ export default class MusicChallenge {
         const step = () => {
             if (!this.active) return;
             if (this.stepIndex >= this.melody.length) {
-                // 示範結束 → 輪到玩家
+                // 示範結束 → 輪到玩家（必須重設 stepIndex，否則永遠答錯）
                 this.scene.time.delayedCall(320, () => {
+                    if (!this.active) return;
+                    this.stepIndex = 0;
                     this.awaitingPlayer = true;
                     if (this.hint) this.hint.setText("換你來按！");
                 });
@@ -189,7 +191,7 @@ export default class MusicChallenge {
             const note = this.melody[this.stepIndex];
             if (sound) sound.playNote(this.instrument, note, 0.95);
             this.pulseCritter();
-            this.pulsePad(note, 0.5);
+            this.pulsePad(note, 1.28);
 
             this.stepIndex += 1;
             this._melodyTimer = this.scene.time.delayedCall(520, step);

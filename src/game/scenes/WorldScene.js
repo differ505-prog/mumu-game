@@ -150,6 +150,9 @@ export default class WorldScene extends Phaser.Scene {
         if (this.chorusBeat) {
             this.chorusBeat.setPosition(this.scale.width / 2, this.groundY - 150);
         }
+        if (this.chorusStar) {
+            this.chorusStar.setPosition(this.scale.width / 2, this.groundY - 150);
+        }
         if (this.chorusText) {
             this.chorusText.setPosition(this.scale.width / 2, this.groundY - 220);
         }
@@ -293,7 +296,7 @@ export default class WorldScene extends Phaser.Scene {
      */
     createPlayer() {
         /** @type {any} */
-        this.mumu = this.add.sprite(200, this.groundY, "mumu");
+        this.mumu = this.physics.add.sprite(200, this.groundY, "mumu");
         this.mumu.setOrigin(0.5, 1);
         this.mumu.setScale(0.42);
         this.mumu.setDepth(20);
@@ -320,7 +323,7 @@ export default class WorldScene extends Phaser.Scene {
      */
     createFollowerBase() {
         /** @type {any} */
-        this.tri = this.add.sprite(120, this.groundY, "triceratops");
+        this.tri = this.physics.add.sprite(120, this.groundY, "triceratops");
         this.tri.setOrigin(0.5, 1);
         this.tri.setScale(0.38);
         this.tri.setDepth(18);
@@ -334,7 +337,7 @@ export default class WorldScene extends Phaser.Scene {
     createCritters() {
         for (const cfg of CRITTERS) {
             /** @type {any} */
-            const sprite = this.add.sprite(cfg.x, this.groundY, cfg.sprite);
+            const sprite = this.physics.add.sprite(cfg.x, this.groundY, cfg.sprite);
             sprite.setOrigin(0.5, 1);
             sprite.setScale(0.36);
             sprite.setDepth(15);
@@ -955,6 +958,14 @@ export default class WorldScene extends Phaser.Scene {
         this.chorusBeat.setDepth(50);
         this.chorusBeat.setStrokeStyle(4, 0xffffff, 0.95);
 
+        // 節拍按鈕中心的北極星圖示（讓玩家一眼知道這是節拍鈕）
+        /** @type {any} */
+        this.chorusStar = this.add.image(this.scale.width / 2, this.groundY - 150, "star");
+        this.chorusStar.setScrollFactor(0);
+        this.chorusStar.setScale(0.17);
+        this.chorusStar.setDepth(51);
+        this.chorusStar.setAlpha(0.95);
+
         /** @type {any} */
         this.chorusText = this.add.text(
             this.scale.width / 2, this.groundY - 220, "一起唱！",
@@ -971,7 +982,7 @@ export default class WorldScene extends Phaser.Scene {
             callback: () => {
                 // 節拍提示（自動脈動）
                 this.tweens.add({
-                    targets: this.chorusBeat,
+                    targets: [this.chorusBeat, this.chorusStar],
                     scale: { from: 1, to: 1.16 },
                     duration: 200,
                     yoyo: true,
@@ -1033,6 +1044,24 @@ export default class WorldScene extends Phaser.Scene {
         if (this.chorusBeat) {
             this.chorusBeat.disableInteractive();
         }
+
+        // 淡出節拍按鈕與標題（避免北極星飛天時圓鈕殘留畫面）
+        for (const obj of [this.chorusBeat, this.chorusStar, this.chorusText]) {
+            if (!obj) continue;
+            this.tweens.add({
+                targets: obj,
+                alpha: 0,
+                scale: obj === this.chorusBeat ? 0.6 : undefined,
+                duration: 420,
+                ease: "Quad.easeIn",
+                onComplete: () => {
+                    if (obj && obj.destroy) obj.destroy();
+                }
+            });
+        }
+        this.chorusBeat = null;
+        this.chorusStar = null;
+        this.chorusText = null;
 
         // 攝影機微震動
         this.cameras.main.shake(420, 0.008);

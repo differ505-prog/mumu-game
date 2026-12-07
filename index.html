@@ -5,41 +5,41 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0a1a3c">
-    <meta name="description" content="木木與星聲恐龍谷：幼兒互動繪本冒險遊戲。用真實樂器音階與木木、恐龍夥伴一起找回被雲朵怪吞掉的北極星。">
+    <meta name="description" content="木木的桌角恐龍合奏團：把 24 隻星聲恐龍搬進螢幕角落，拖上舞台即時對拍合奏。3 生態、3 天氣、4 道具、食譜孵化與番茄鐘專注陪伴。">
     <meta name="referrer" content="no-referrer">
     <!--
         CSP：frame-ancestors 僅能以 HTTP 標頭設定，寫在 meta 內會被瀏覽器忽略
         並於 Console 噴出警告，故此處不宣告（改由伺服器標頭 / _headers 設定）。
     -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-    <title>木木遊戲：木木與星聲恐龍谷 | Mumu and the Star-Song Valley</title>
+    <title>木木的桌角恐龍合奏團 | Mumu's Star-Song Band</title>
 
     <!-- Open Graph -->
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="木木與星聲恐龍谷">
+    <meta property="og:site_name" content="木木的桌角恐龍合奏團">
     <meta property="og:locale" content="zh_TW">
     <meta property="og:locale:alternate" content="en_US">
-    <meta property="og:title" content="木木與星聲恐龍谷 | 幼兒互動繪本冒險">
-    <meta property="og:description" content="用真實樂器音階與恐龍夥伴一起找回被雲朵怪吞掉的北極星。">
+    <meta property="og:title" content="木木的桌角恐龍合奏團 | Mumu's Star-Song Band">
+    <meta property="og:description" content="把 24 隻星聲恐龍搬進螢幕角落，拖上舞台即時對拍合奏，陪你寫 code、寫論文、寫回憶。">
     <meta property="og:image" content="./icon-512.png">
     <meta property="og:image:width" content="512">
     <meta property="og:image:height" content="512">
-    <meta property="og:image:alt" content="木木與星聲恐龍谷遊戲主視覺">
+    <meta property="og:image:alt" content="木木的桌角恐龍合奏團主視覺">
     <meta property="og:url" content="./index.html">
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="木木與星聲恐龍谷 | 幼兒互動繪本冒險">
-    <meta name="twitter:description" content="用真實樂器音階與恐龍夥伴一起找回被雲朵怪吞掉的北極星。">
+    <meta name="twitter:title" content="木木的桌角恐龍合奏團 | Mumu's Star-Song Band">
+    <meta name="twitter:description" content="把 24 隻星聲恐龍搬進螢幕角落，拖上舞台即時對拍合奏。">
     <meta name="twitter:image" content="./icon-512.png">
-    <meta name="twitter:image:alt" content="木木與星聲恐龍谷遊戲主視覺">
+    <meta name="twitter:image:alt" content="木木的桌角恐龍合奏團主視覺">
 
     <link rel="canonical" href="./index.html">
     <link rel="manifest" href="./manifest.json">
     <link rel="icon" href="./icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="./icon-192.png">
 
-    <link rel="stylesheet" href="./src/styles/game.css">
+    <link rel="stylesheet" href="./src/styles/band.css">
 </head>
 
 <body>
@@ -47,51 +47,50 @@
         G1：全螢幕 Phaser 3 遊戲殼。
         #game-root 撐滿可視區（含 iOS 安全區），Phaser 以 RESIZE 模式繪製。
     -->
-    <div id="game-root">
-        <div id="game-canvas-host" role="img"
-             aria-label="木木與星聲恐龍谷互動遊戲畫面，請使用鍵盤方向鍵或滑鼠操作"></div>
-    </div>
+    <div id="band-game-host" role="img"
+         aria-label="木木的桌角恐龍合奏團舞台畫面，請使用滑鼠或鍵盤操作"></div>
+    <div id="band-ui-root"></div>
 
     <!--
         載入失敗／無 JS 时的友善錯誤恢復卡。
         由 src/game/main.js 隱藏；JS 未執行或初始化失敗時保持可見。
     -->
-    <div id="game-error" role="alert" aria-live="assertive" hidden>
-        <div class="game-error__card">
-            <h1 class="game-error__title">星星還沒醒來</h1>
-            <p class="game-error__text" id="game-error-text">
+    <div id="game-error" class="band-error" role="alert" aria-live="assertive" hidden>
+        <div class="band-error__card">
+            <h1 class="band-error__title">星星還沒醒來</h1>
+            <p class="band-error__text" id="game-error-text">
                 遊戲載入時遇到問題，請重新整理再試一次。
             </p>
-            <button class="game-error__btn" id="game-error-retry" type="button">重新整理</button>
+            <button class="band-btn band-btn--primary" id="game-error-retry" type="button">重新整理</button>
         </div>
     </div>
 
     <!--
         離線提示：Service Worker 未就緒時顯示（純資訊，不阻擋遊戲）。
     -->
-    <div id="offline-notice" class="offline-notice" role="status" aria-live="polite" hidden>
+    <div id="offline-notice" class="band-notice" role="status" aria-live="polite" hidden>
         離線模式：資產已從本機快取載入。
     </div>
 
     <!-- 螢幕閱讀器即時區（Phaser 為 canvas，語意資訊由 ARIA live 區承載） -->
-    <div id="sr-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="sr-live" class="band-sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
     <!--
         頁尾：隱私權／服務條款／版本號／聯絡信箱。
-        以低調半透明樣式疊在畫面上（Phaser 畫布佔滿視窗，故採 fixed 定位）。
+        置於**右上角**極簡低調樣式，避免壓住底部 BandDock 操作列。
     -->
-    <footer id="app-footer" class="app-footer" aria-label="關於與法律資訊">
-        <nav class="app-footer__links" aria-label="法律與支援">
-            <a class="app-footer__link" id="footer-privacy" href="./content/privacy.zh-TW.md"
+    <footer id="app-footer" class="band-footer band-footer--corner" aria-label="關於與法律資訊">
+        <nav class="band-footer__links" aria-label="法律與支援">
+            <a class="band-footer__link" id="footer-privacy" href="./content/privacy.zh-TW.md"
                data-locale-doc="privacy" rel="noopener">隱私權政策</a>
-            <a class="app-footer__link" id="footer-terms" href="./content/terms.zh-TW.md"
+            <a class="band-footer__link" id="footer-terms" href="./content/terms.zh-TW.md"
                data-locale-doc="terms" rel="noopener">服務條款</a>
-            <a class="app-footer__link" id="footer-support" href="mailto:support@mumu-game.app"
+            <a class="band-footer__link" id="footer-support" href="mailto:support@mumu-game.app"
                rel="noopener">聯絡我們</a>
         </nav>
-        <p class="app-footer__meta">
-            <span id="footer-version">版本 3.0.0</span>
-            <span class="app-footer__sep" aria-hidden="true">·</span>
+        <p class="band-footer__meta">
+            <span id="footer-version">版本 1.0.0</span>
+            <span class="band-footer__sep" aria-hidden="true">·</span>
             <span>資料僅儲存於本機裝置</span>
         </p>
     </footer>
@@ -99,12 +98,10 @@
     <!--
         載入順序（皆為本地檔案，零 CDN）：
         1. Phaser 3.88.2（全域 Phaser）
-        2. Howler.js（全域 Howl / Howler）
-        3. 遊戲進入點（ES module）
+        2. 遊戲進入點（ES module，音訊採原生 Web Audio，零 Howler 依賴）
     -->
     <script src="./src/vendor/phaser.min.js"></script>
-    <script src="./src/vendor/howler.min.js"></script>
-    <script type="module" src="./src/game/main.js"></script>
+    <script type="module" src="./src/band/main.js"></script>
 
     <noscript>
         <div class="game-error__card game-error__card--inline">

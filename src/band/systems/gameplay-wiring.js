@@ -1,0 +1,283 @@
+/**
+ * 遊戲循環接線（節拍視覺、食譜引誘、流星抓拍、鍵盤互動）。
+ *
+ * 獨立模組以保持 `main.js` 精簡；所有回呼皆包在 try/catch 中，
+ * 單一功能失敗不得中斷整體遊戲。
+ */
+
+import { createRecipeLure } from "./recipe-lure.js";
+import StarCatchMiniGame from "./StarCatchMiniGame.js";
+import { getDinoById } from "../data/dinos.js";
+
+/**
+ * 建立遊戲接線。
+ *
+ * @param {any} app 應用程式脈絡
+ * @returns {any}
+ */
+export function createGameplayWiring(app) {
+    let stage = null;
+    let starCatch = null;
+    let lastFrame = 0;
+    let attachAttempts = 0;
+    /** @type {any} */
+    let attachTimer = 0;
+
+    /**
+     * 取得目前世界中已上場的聲部。
+     * @returns {string[]}
+     */
+    function activeRoles() {
+        if (!app.mixer) return [];
+        const roles = [];
+        for (const slot of app.mixer.getSlotsState()) {
+            if (!slot.dinoId || slot.status !== "active") continue;
+            const dino = getDinoById(slot.dinoId);
+            if (dino && !roles.includes(dino.role)) roles.push(dino.role);
+        }
+        return roles;
+    }
+
+    /**
+     * 建立世界狀態快照。
+     * @returns {any}
+     */
+    function worldState() {
+        const slots = app.mixer ? app.mixer.getSlotsState() : [];
+        return {
+            theme: app.save ? app.save.theme : "snow-night",
+            weather: app.save ? app.save.weather : "snow",
+            prop: app.save ? app.save.prop : "campfire",
+            activeRoles: activeRoles(),
+            activeCount: slots.filter((s) => s.status === "active").length,
+            unlockedDinos: app.save && Array.isArray(app.save.unlockedDinos) ? app.save.unlockedDinos : []
+        };
+    }
+
+    /**
+     * 恐龍孵化完成 → 寫入存檔 + 舞台慶祝 + 通知卡。
+     * @param {any} dino
+     * @returns {void}
+     */
+    function onHatch(dino) {
+        if (!dino || !app.save) return;
+        if (!Array.isArray(app.save.unlockedDinos)) app.save.unlockedDinos = [];
+        if (!app.save.unlockedDinos.includes(dino.id)) {
+            app.save.unlockedDinos.push(dino.id);
+        }
+        if (typeof app.persist === "function") app.persist();
+        if (stage && typeof stage.hatchEggCelebration === "function") stage.hatchEggCelebration(dino);
+        if (app.tracker) app.tracker.recordHatch(dino.id);
+        if (app.toasts && typeof app.toasts.show === "function") {
+            app.toasts.show({ titleKey: "dino." + dino.id + ".name", descKey: "recipe.hatched" });
+        }
+        if (app.dock && typeof app.dock.render === "function") app.dock.render();
+        if (app.codex && typeof app.codex.render === "function") app.codex.render();
+    }
+
+    /**
+     * 引誘進度回呼 → 舞台蛋進度環。
+     * @param {any} info
+     * @returns {void}
+     */
+    function onLureProgress(info) {
+        if (!stage || typeof stage.spawnEggProgress !== "function") return;
+        stage.spawnEggProgress(info.progress, info.dinoId);
+    }
+
+    const lure = createRecipeLure({
+        onHatch,
+        onProgress: onLureProgress,
+        getUnlockedIds: () => (app.save && app.save.unlockedDinos) || []
+    });
+
+    /**
+     * 流星抓拍獎勵回呼。
+     * @param {any} result
+     * @returns {void}
+     */
+    function onStarReward(result) {
+        if (!result) return;
+        if (app.save) {
+            app.save.stardust = (app.save.stardust || 0) + result.reward;
+            if (result.combo > (app.save.starCatchBestCombo || 0)) {
+                app.save.starCatchBestCombo = result.combo;
+            }
+            if (typeof app.persist === "function") app.persist();
+        }
+        lure.boostProgress(result.hatchBoost);
+        if (app.tracker) {
+            if (result.rating === "perfect") app.tracker.add("perfectHits", 1);
+            if (result.combo > 0) app.tracker.set("bestCombo", result.combo);
+        }
+        if (app.toasts && typeof app.toasts.show === "function") {
+            const key = result.rating === "perfect" ? "starCatch.perfect" : "starCatch.good";
+            app.toasts.show({ titleKey: key, descKey: "starCatch.combo" });
+        }
+    }
+
+    /**
+     * 綁定所有遊戲事件。
+     * @returns {void}
+     */
+    function attach() {
+        stage = app.getStage ? app.getStage() : null;
+        if (!stage) {
+            // 舞台尚未就緒 → 稍後重試（最多 40 次 × 150ms）
+            if (attachAttempts < 40) {
+                attachAttempts++;
+                attachTimer = setTimeout(attach, 150);
+            }
+            return;
+        }
+        if (!app.mixer) return;
+
+        app.mixer.onBeatVisual((info) => {
+            if (stage && typeof stage.onBeat === "function") stage.onBeat(info);
+        });
+        app.mixer.onNoteVisual((info) => {
+            if (stage && typeof stage.onNote === "function") stage.onNote(info);
+            if (info && app.tracker) app.tracker.add("notesPlayed", 1);
+        });
+
+        // 樂團規模里程碑（≥4 隻同時上場即解鎖 full-band）
+        if (app.tracker) {
+            const activeCount = app.mixer.getSlotsState().filter((s) => s.status === "active").length;
+            app.tracker.set("maxBandSize", activeCount);
+        }
+
+        if (stage && stage.events) {
+            stage.events.on("slot-drop", (payload) => {
+                if (!payload || !app.mixer) return;
+                app.mixer.assignSlot(payload.index, payload.dinoId);
+                if (!app.mixer.isPlaying()) app.mixer.start();
+                app.syncSlots();
+                if (app.dock && typeof app.dock.render === "function") app.dock.render();
+            });
+            stage.events.on("slot-swap", (payload) => {
+                if (!payload || !app.mixer) return;
+                if (typeof app.mixer.swapSlots === "function") {
+                    app.mixer.swapSlots(payload.from, payload.to);
+                }
+                app.syncSlots();
+            });
+            stage.events.on("slot-clear", (index) => {
+                if (typeof index !== "number" || !app.mixer) return;
+                app.mixer.clearSlot(index);
+                app.syncSlots();
+                if (app.dock && typeof app.dock.render === "function") app.dock.render();
+            });
+            stage.events.on("slot-click", (index) => {
+                if (typeof index !== "number" || !app.mixer) return;
+                const current = app.mixer.getSlotsState()[index];
+                if (!current || !current.dinoId) {
+                    const unlocked = app.save && Array.isArray(app.save.unlockedDinos) ? app.save.unlockedDinos : [];
+                    const used = new Set(app.mixer.getSlotsState().map((s) => s.dinoId).filter(Boolean));
+                    const nextId = unlocked.find((id) => !used.has(id)) || unlocked[0];
+                    if (nextId) {
+                        app.mixer.assignSlot(index, nextId);
+                        if (!app.mixer.isPlaying()) app.mixer.start();
+                        app.syncSlots();
+                        if (app.dock && typeof app.dock.render === "function") app.dock.render();
+                    }
+                    return;
+                }
+                app.mixer.toggleMuteSlot(index);
+                app.syncSlots();
+            });
+        }
+
+        if (stage && stage.input) {
+            stage.input.on("pointerdown", () => {
+                if (starCatch && starCatch.isActive()) {
+                    starCatch.handleTap();
+                }
+            });
+        }
+
+        // 每幀推進食譜引誘
+        stage.events.on("update", (_time, delta) => {
+            const dt = delta / 1000;
+            lastFrame = dt;
+            lure.tick(dt, worldState());
+        });
+        void lastFrame;
+
+        // 流星抓拍：Space 鍵觸發抓取；`C` 召喚流星雨
+        document.addEventListener("keydown", onKeyDown);
+    }
+
+    /**
+     * 鍵盤互動。
+     * @param {KeyboardEvent} event
+     * @returns {void}
+     */
+    function onKeyDown(event) {
+        const target = /** @type {any} */ (event.target);
+        if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+
+        if (event.code === "Space" && starCatch && starCatch.isActive()) {
+            event.preventDefault();
+            starCatch.handleTap();
+            return;
+        }
+        if (event.key === "c" || event.key === "C") {
+            if (starCatch && starCatch.isActive()) return;
+            event.preventDefault();
+            startStarCatch();
+        }
+    }
+
+    /**
+     * 啟動一輪流星抓拍。
+     * @returns {void}
+     */
+    function startStarCatch() {
+        if (!stage) return;
+        if (starCatch) starCatch.destroy();
+        starCatch = new StarCatchMiniGame(stage, app.mixer, {
+            onReward,
+            onEnd: () => {
+                if (app.save && typeof app.persist === "function") app.persist();
+            }
+        });
+        starCatch.triggerShower();
+    }
+
+    /**
+     * 流星抓拍獎勵轉接。
+     * @param {any} result
+     * @returns {void}
+     */
+    function onReward(result) {
+        onStarReward(result);
+    }
+
+    return {
+        /**
+         * 啟動流星抓拍小挑戰。
+         * @returns {void}
+         */
+        startStarCatch,
+        /**
+         * 是否正在進行流星抓拍。
+         * @returns {boolean}
+         */
+        isStarCatchActive: () => Boolean(starCatch && starCatch.isActive()),
+        /**
+         * 取得引誘引擎。
+         * @returns {any}
+         */
+        getLure: () => lure,
+        /**
+         * @returns {void}
+         */
+        destroy: () => {
+            if (attachTimer) clearTimeout(attachTimer);
+            document.removeEventListener("keydown", onKeyDown);
+            lure.destroy();
+            if (starCatch) starCatch.destroy();
+        },
+        attach
+    };
+}

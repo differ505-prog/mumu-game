@@ -47,22 +47,24 @@ export default class CloudMonster extends Phaser.GameObjects.Container {
         /** @type {any} */
         this._idleTween = null;
 
-        // ── 身體：7 團雲球 ──
+        // ── 身體：7 團雲球（最先加入，位於最底層）──
         /** @type {any} */
         this.bodyGfx = scene.add.graphics();
         this.drawBody();
+        this.add(this.bodyGfx);
 
-        // ── 肚子裡發光的星星 ──
+        // ── 肚子裡發光的星星（疊在雲球之上，才看得見）──
         if (opts.withStar !== false) {
             /** @type {any} */
-            this.starGlow = scene.add.circle(0, 6, 20, COLOR.WARM, 0.28);
+            this.starGlow = scene.add.circle(0, 20, 20, COLOR.WARM, 0.35);
             this.starGlow.setName("cloud-star-glow");
             this.add(this.starGlow);
 
             /** @type {any} */
-            this.star = scene.add.image(0, 6, "star");
+            this.star = scene.add.image(0, 20, "star");
             this.star.setName("cloud-star");
-            this.star.setScale(0.22);
+            this.star.setScale(0.24);
+            this.star.setAlpha(0.92);
             this.add(this.star);
         }
 
@@ -94,7 +96,7 @@ export default class CloudMonster extends Phaser.GameObjects.Container {
         this.mouthLine = scene.add.arc(0, 8, 8, Math.PI, 0, false, 0x2a3352, 0);
         this.mouthLine.setName("cloud-mouth-line");
 
-        this.add([this.bodyGfx, this.leftEye, this.rightEye, this.leftPupil, this.rightPupil,
+        this.add([this.leftEye, this.rightEye, this.leftPupil, this.rightPupil,
             glintL, glintR, blushL, blushR, this.mouth, this.mouthLine]);
 
         // 深度排序：雲怪在角色後方

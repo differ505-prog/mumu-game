@@ -1,0 +1,503 @@
+/**
+ * 統一繪本風分層恐龍渲染工廠（`DinoPuppet`）。
+ *
+ * 設計鐵律（`docs/DESIGN_SYSTEM.md` §3）：
+ * - 統一粗柔暖棕描邊（`0x2d1e15`、線寬 `3`）＋柔和陰影與高光。
+ * - 10 種 `bodyType` 造型 × 5 種專屬樂器配件。
+ * - **所有子元件一律使用相對座標 `(0, 0)`**（嚴禁傳入世界座標）。
+ * - 自動眨眼、節拍同步 Squash & Stretch、發音時噴出聲部色星光粒子。
+ */
+
+import { ROLE_COLORS, INK_COLOR } from "../data/config.js";
+
+/** 眨眼間隔範圍（毫秒）。 */
+const BLINK_MIN = 2400;
+/** 眨眼間隔上限（毫秒）。 */
+const BLINK_MAX = 5000;
+
+export default class DinoPuppet extends Phaser.GameObjects.Container {
+    /**
+     * @param {any} scene
+     * @param {number} x
+     * @param {number} y
+     * @param {any} dinoData
+     * @param {{ scale?: number, interactive?: boolean }} [options]
+     */
+    constructor(scene, x, y, dinoData, options) {
+        super(scene, x, y);
+        this.dino = dinoData || {};
+        this.role = this.dino.role || "melody";
+        this.roleColor = ROLE_COLORS[this.role] || ROLE_COLORS.melody;
+        this.palette = this.dino.palette || { primary: 0x8fd3f4, secondary: 0x4a9d5f, accent: 0xffd166, belly: 0xfffaf0 };
+        this.baseScale = options?.scale || 1;
+        this.interactive = options?.interactive === true;
+        this.mood = "idle";
+        this.isDragging = false;
+
+        /** @type {any} */
+        this.shadow = null;
+        /** @type {any} */
+        this.bodyGfx = null;
+        /** @type {any} */
+        this.headGfx = null;
+        /** @type {any} */
+        this.eyeL = null;
+        /** @type {any} */
+        this.eyeR = null;
+        /** @type {any} */
+        this.cheekL = null;
+        /** @type {any} */
+        this.cheekR = null;
+        /** @type {any} */
+        this.instrumentGfx = null;
+        /** @type {any} */
+        this.glowGfx = null;
+        /** @type {any} */
+        this.ringGfx = null;
+        /** @type {any[]} */
+        this.particles = [];
+
+        this.build();
+        this.scene.add.existing(this);
+        this.setScale(this.baseScale);
+    }
+
+    /**
+     * 建立所有分層元件（相對座標 0,0）。
+     * @returns {void}
+     */
+    build() {
+        const scene = this.scene;
+
+        // 柔和陰影
+        this.shadow = scene.add.ellipse(0, 46, 62, 14, 0x1b2440, 0.18);
+
+        // 發光底環（queued / playing 狀態使用）
+        this.glowGfx = scene.add.graphics();
+        this.glowGfx.fillStyle(this.roleColor, 0.12);
+        this.glowGfx.fillEllipse(0, 44, 74, 20);
+        this.glowGfx.setAlpha(0);
+
+        // 身體層
+        this.bodyGfx = scene.add.graphics();
+        this.drawBody(this.bodyGfx);
+
+        // 頭部層
+        this.headGfx = scene.add.graphics();
+        this.drawHead(this.headGfx);
+
+        // 眼睛
+        this.eyeL = scene.add.ellipse(-9, -34, 7, 8, 0x2d1e15);
+        this.eyeR = scene.add.ellipse(9, -34, 7, 8, 0x2d1e15);
+        this.eyeL.setOrigin(0.5);
+        this.eyeR.setOrigin(0.5);
+        this.eyeHighlights = scene.add.graphics();
+        this.eyeHighlights.fillStyle(0xffffff, 0.85);
+        this.eyeHighlights.fillCircle(-10, -36, 1.8);
+        this.eyeHighlights.fillCircle(8, -36, 1.8);
+
+        // 腮紅
+        this.cheekL = scene.add.ellipse(-19, -25, 10, 6, 0xff9f9f, 0.5);
+        this.cheekR = scene.add.ellipse(19, -25, 10, 6, 0xff9f9f, 0.5);
+
+        // 樂器配件
+        this.instrumentGfx = scene.add.graphics();
+        this.drawInstrument(this.instrumentGfx);
+
+        // 排隊倒數光環
+        this.ringGfx = scene.add.graphics();
+        this.ringGfx.lineStyle(3, this.roleColor, 0.9);
+        this.ringGfx.strokeEllipse(0, 44, 86, 24);
+        this.ringGfx.setAlpha(0);
+
+        // 組裝（全部相對座標）
+        this.add([this.shadow, this.glowGfx, this.bodyGfx, this.headGfx, this.eyeL, this.eyeR, this.eyeHighlights, this.cheekL, this.cheekR, this.instrumentGfx, this.ringGfx]);
+
+        if (this.interactive) {
+            this.setSize(72, 88);
+            this.setInteractive({ useHandCursor: true });
+        }
+
+        this.scheduleBlink();
+    }
+
+    /**
+     * 依 `bodyType` 繪製身體。
+     * @param {any} g
+     * @returns {void}
+     */
+    drawBody(g) {
+        const p = this.palette;
+        g.lineStyle(3, INK_COLOR, 1);
+        g.fillStyle(p.primary, 1);
+
+        const type = this.dino.bodyType || "mumu";
+        if (type === "mumu" || type === "penguin" || type === "seal") {
+            g.fillRoundedRect(-26, -8, 52, 54, 22);
+            g.strokeRoundedRect(-26, -8, 52, 54, 22);
+        } else if (type === "triceratops") {
+            g.fillEllipse(0, 20, 62, 46);
+            g.strokeEllipse(0, 20, 62, 46);
+        } else if (type === "stego") {
+            g.fillEllipse(0, 18, 58, 42);
+            g.strokeEllipse(0, 18, 58, 42);
+            // 背板
+            g.fillStyle(p.secondary, 1);
+            for (let i = 0; i < 5; i++) {
+                const px = -22 + i * 11;
+                g.fillTriangle(px - 6, -2, px + 6, -2, px, -16);
+                g.strokeTriangle(px - 6, -2, px + 6, -2, px, -16);
+            }
+            g.fillStyle(p.primary, 1);
+        } else if (type === "brachio") {
+            g.fillRoundedRect(-22, -6, 44, 46, 20);
+            g.strokeRoundedRect(-22, -6, 44, 46, 20);
+            // 長頸
+            g.fillRoundedRect(-11, -52, 22, 52, 11);
+            g.strokeRoundedRect(-11, -52, 22, 52, 11);
+        } else if (type === "rex") {
+            g.fillEllipse(-2, 18, 58, 48);
+            g.strokeEllipse(-2, 18, 58, 48);
+            // 尾巴
+            g.fillTriangle(-24, 10, -48, 26, -22, 34);
+            g.strokeTriangle(-24, 10, -48, 26, -22, 34);
+        } else if (type === "ptera") {
+            g.fillEllipse(0, 12, 44, 44);
+            g.strokeEllipse(0, 12, 44, 44);
+            // 羽翼
+            g.fillStyle(p.secondary, 1);
+            g.fillTriangle(-20, 4, -58, -18, -18, 22);
+            g.strokeTriangle(-20, 4, -58, -18, -18, 22);
+            g.fillTriangle(20, 4, 58, -18, 18, 22);
+            g.strokeTriangle(20, 4, 58, -18, 18, 22);
+            g.fillStyle(p.primary, 1);
+        } else if (type === "mushroom") {
+            g.fillRoundedRect(-16, 4, 32, 40, 14);
+            g.strokeRoundedRect(-16, 4, 32, 40, 14);
+            // 蘑菇傘
+            g.fillStyle(p.secondary, 1);
+            g.fillEllipse(0, -2, 62, 38);
+            g.strokeEllipse(0, -2, 62, 38);
+            g.fillStyle(p.accent, 1);
+            g.fillCircle(-16, -4, 5);
+            g.fillCircle(4, -10, 6);
+            g.fillCircle(18, -2, 4);
+        } else {
+            // cloud
+            g.fillCircle(-16, 14, 18);
+            g.fillCircle(2, 4, 24);
+            g.fillCircle(20, 16, 16);
+            g.fillCircle(0, 26, 18);
+            g.strokeCircle(0, 16, 22);
+            g.fillStyle(p.belly, 1);
+        }
+
+        // 肚皮
+        g.fillStyle(p.belly, 1);
+        g.fillEllipse(0, 26, 30, 26);
+        g.lineStyle(3, INK_COLOR, 0.45);
+        g.strokeEllipse(0, 26, 30, 26);
+    }
+
+    /**
+     * 依 `bodyType` 繪製頭部。
+     * @param {any} g
+     * @returns {void}
+     */
+    drawHead(g) {
+        const p = this.palette;
+        const type = this.dino.bodyType || "mumu";
+        g.lineStyle(3, INK_COLOR, 1);
+        g.fillStyle(p.primary, 1);
+
+        if (type === "brachio") {
+            g.fillRoundedRect(-18, -66, 36, 30, 14);
+            g.strokeRoundedRect(-18, -66, 36, 30, 14);
+        } else if (type === "triceratops") {
+            g.fillEllipse(0, -34, 44, 38);
+            g.strokeEllipse(0, -34, 44, 38);
+            // 頭冠
+            g.fillStyle(p.secondary, 1);
+            g.fillTriangle(-22, -40, 0, -58, 22, -40);
+            g.strokeTriangle(-22, -40, 0, -58, 22, -40);
+            g.fillStyle(p.accent, 1);
+            g.fillCircle(0, -46, 5);
+        } else if (type === "rex") {
+            g.fillRoundedRect(-22, -50, 44, 38, 16);
+            g.strokeRoundedRect(-22, -50, 44, 38, 16);
+            // 吻部
+            g.fillTriangle(-20, -40, -44, -34, -20, -26);
+            g.strokeTriangle(-20, -40, -44, -34, -20, -26);
+        } else if (type === "ptera") {
+            g.fillCircle(0, -36, 20);
+            g.strokeCircle(0, -36, 20);
+            g.fillTriangle(-4, -28, 22, -22, -4, -18);
+            g.strokeTriangle(-4, -28, 22, -22, -4, -18);
+        } else if (type === "seal") {
+            g.fillEllipse(0, -30, 40, 34);
+            g.strokeEllipse(0, -30, 40, 34);
+        } else if (type === "penguin") {
+            g.fillCircle(0, -34, 21);
+            g.strokeCircle(0, -34, 21);
+            g.fillStyle(p.accent, 1);
+            g.fillTriangle(-5, -24, 5, -24, 0, -14);
+            g.strokeTriangle(-5, -24, 5, -24, 0, -14);
+        } else if (type === "mushroom") {
+            g.fillCircle(0, -38, 18);
+            g.strokeCircle(0, -38, 18);
+        } else if (type === "cloud") {
+            g.fillCircle(-14, -34, 14);
+            g.fillCircle(6, -38, 18);
+            g.fillCircle(18, -30, 11);
+            g.strokeCircle(2, -36, 17);
+        } else {
+            g.fillRoundedRect(-20, -52, 40, 38, 18);
+            g.strokeRoundedRect(-20, -52, 40, 38, 18);
+            // 頭冠羽
+            g.fillStyle(p.accent, 1);
+            g.fillTriangle(-8, -52, 0, -68, 8, -52);
+            g.strokeTriangle(-8, -52, 0, -68, 8, -52);
+        }
+    }
+
+    /**
+     * 繪製專屬樂器配件。
+     * @param {any} g
+     * @returns {void}
+     */
+    drawInstrument(g) {
+        const p = this.palette;
+        const inst = this.dino.instrument || "marimba";
+        g.lineStyle(3, INK_COLOR, 1);
+
+        if (inst === "wood-drum") {
+            // 木箱鼓
+            g.fillStyle(p.secondary, 1);
+            g.fillRoundedRect(-26, 8, 52, 30, 8);
+            g.strokeRoundedRect(-26, 8, 52, 30, 8);
+            g.fillStyle(p.belly, 1);
+            g.fillEllipse(0, 8, 52, 14);
+            g.strokeEllipse(0, 8, 52, 14);
+            g.fillStyle(p.accent, 1);
+            g.fillCircle(-18, 22, 3);
+            g.fillCircle(0, 22, 3);
+            g.fillCircle(18, 22, 3);
+        } else if (inst === "soft-bass") {
+            // 低音琴
+            g.fillStyle(p.secondary, 1);
+            g.fillRoundedRect(-34, 14, 40, 32, 8);
+            g.strokeRoundedRect(-34, 14, 40, 32, 8);
+            g.lineStyle(2, INK_COLOR, 0.6);
+            g.lineBetween(-28, 18, -28, 42);
+            g.lineBetween(-20, 18, -20, 42);
+            g.lineStyle(3, INK_COLOR, 1);
+        } else if (inst === "marimba") {
+            // 馬林巴
+            g.fillStyle(p.secondary, 1);
+            g.fillRoundedRect(-30, 16, 60, 10, 4);
+            g.strokeRoundedRect(-30, 16, 60, 10, 4);
+            g.fillStyle(p.belly, 1);
+            for (let i = 0; i < 5; i++) {
+                g.fillRect(-27 + i * 11, 16, 8, 8);
+            }
+        } else if (inst === "harp") {
+            // 小豎琴
+            g.lineStyle(4, p.secondary, 1);
+            g.lineBetween(16, -18, 34, 30);
+            g.lineBetween(34, 30, 10, 30);
+            g.lineStyle(2, INK_COLOR, 0.55);
+            for (let i = 0; i < 4; i++) {
+                const t = i / 4;
+                g.lineBetween(16 + t * 18, -18 + t * 12, 10 + t * 24, 30);
+            }
+            g.lineStyle(3, INK_COLOR, 1);
+        } else {
+            // 星光八音盒
+            g.fillStyle(p.secondary, 1);
+            g.fillRoundedRect(-24, 14, 48, 26, 6);
+            g.strokeRoundedRect(-24, 14, 48, 26, 6);
+            g.fillStyle(p.accent, 1);
+            g.fillCircle(0, 22, 7);
+            g.strokeCircle(0, 22, 7);
+        }
+    }
+
+    /**
+     * 自動眨眼排程。
+     * @returns {void}
+     */
+    scheduleBlink() {
+        if (this.blinkTimer) this.blinkTimer.remove();
+        const delay = Phaser.Math.Between(BLINK_MIN, BLINK_MAX);
+        this.blinkTimer = this.scene.time.delayedCall(delay, () => {
+            if (this.active) this.doBlink();
+            this.scheduleBlink();
+        });
+    }
+
+    /**
+     * 執行一次眨眼。
+     * @returns {void}
+     */
+    doBlink() {
+        this.eyeL.setScale(1, 0.12);
+        this.eyeR.setScale(1, 0.12);
+        this.eyeHighlights.setAlpha(0);
+        this.scene.time.delayedCall(110, () => {
+            if (!this.active) return;
+            this.eyeL.setScale(1, 1);
+            this.eyeR.setScale(1, 1);
+            this.eyeHighlights.setAlpha(1);
+        });
+    }
+
+    /**
+     * 節拍同步彈跳（Squash & Stretch）。
+     * @param {number} step
+     * @returns {void}
+     */
+    onBeat(step) {
+        if (!this.active || this.mood !== "playing") return;
+        const strength = step % 4 === 0 ? 0.16 : 0.09;
+        this.scene.tweens.killTweensOf(this);
+        this.scene.tweens.add({
+            targets: this,
+            scaleX: this.baseScale * (1 + strength),
+            scaleY: this.baseScale * (1 - strength),
+            duration: 110,
+            yoyo: true,
+            ease: "Sine.easeOut"
+        });
+    }
+
+    /**
+     * 發音動畫：樂器微閃＋聲部色星光粒子。
+     * @param {number} colorHex
+     * @returns {void}
+     */
+    playNoteAnim(colorHex) {
+        if (!this.active) return;
+        const color = typeof colorHex === "number" ? colorHex : this.roleColor;
+
+        // 樂器微閃
+        this.scene.tweens.add({
+            targets: this.instrumentGfx,
+            alpha: { from: 1, to: 0.55 },
+            duration: 90,
+            yoyo: true,
+            ease: "Quad.easeOut"
+        });
+
+        // 4–6 顆星光粒子
+        const count = Phaser.Math.Between(4, 6);
+        for (let i = 0; i < count; i++) {
+            const angle = Phaser.Math.Between(0, 359);
+            const dist = Phaser.Math.Between(22, 42);
+            const px = Math.cos(Phaser.Math.DegToRad(angle)) * dist;
+            const py = -30 + Math.sin(Phaser.Math.DegToRad(angle)) * dist * 0.6;
+            const star = this.scene.add.star(0, -30, 5, 3, 5, color, 1);
+            star.setPosition(0, -30);
+            this.add(star);
+            this.particles.push(star);
+            this.scene.tweens.add({
+                targets: star,
+                x: px,
+                y: py,
+                alpha: 0,
+                scale: 0.2,
+                duration: Phaser.Math.Between(420, 720),
+                ease: "Cubic.easeOut",
+                onComplete: () => {
+                    star.destroy();
+                    const idx = this.particles.indexOf(star);
+                    if (idx >= 0) this.particles.splice(idx, 1);
+                }
+            });
+        }
+    }
+
+    /**
+     * 切換心情狀態。
+     * @param {"idle"|"queued"|"playing"|"sleeping"} mood
+     * @returns {void}
+     */
+    setMood(mood) {
+        this.mood = mood;
+        if (!this.active) return;
+
+        if (mood === "queued") {
+            this.ringGfx.setAlpha(1);
+            this.glowGfx.setAlpha(0.35);
+            this.scene.tweens.add({
+                targets: this.ringGfx,
+                angle: 360,
+                duration: 1600,
+                repeat: -1,
+                ease: "Linear"
+            });
+            this.scene.tweens.add({
+                targets: this.ringGfx,
+                alpha: { from: 1, to: 0.35 },
+                duration: 700,
+                yoyo: true,
+                repeat: -1,
+                ease: "Sine.easeInOut"
+            });
+        } else {
+            this.scene.tweens.killTweensOf(this.ringGfx);
+            this.ringGfx.setAlpha(0);
+            this.ringGfx.setAngle(0);
+            this.glowGfx.setAlpha(mood === "playing" ? 0.5 : 0);
+        }
+
+        if (mood === "sleeping") {
+            this.eyeL.setScale(1, 0.12);
+            this.eyeR.setScale(1, 0.12);
+            this.eyeHighlights.setAlpha(0);
+            this.scene.tweens.add({
+                targets: this,
+                scaleX: this.baseScale * 0.98,
+                scaleY: this.baseScale * 1.02,
+                duration: 1800,
+                yoyo: true,
+                repeat: -1,
+                ease: "Sine.easeInOut"
+            });
+        } else {
+            this.eyeL.setScale(1, 1);
+            this.eyeR.setScale(1, 1);
+            this.eyeHighlights.setAlpha(1);
+        }
+    }
+
+    /**
+     * 拖曳狀態樣式。
+     * @param {boolean} dragging
+     * @returns {void}
+     */
+    setDragging(dragging) {
+        this.isDragging = dragging === true;
+        if (!this.active) return;
+        this.setAlpha(dragging ? 0.85 : 1);
+        this.glowGfx.setAlpha(dragging ? 0.6 : this.mood === "playing" ? 0.5 : this.mood === "queued" ? 0.35 : 0);
+    }
+
+    /**
+     * @returns {void}
+     */
+    destroy() {
+        if (this.blinkTimer) {
+            this.blinkTimer.remove();
+            this.blinkTimer = null;
+        }
+        for (const star of this.particles) {
+            try {
+                star.destroy();
+            } catch {
+                // 忽略
+            }
+        }
+        this.particles.length = 0;
+        super.destroy();
+    }
+}

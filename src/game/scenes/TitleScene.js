@@ -75,11 +75,34 @@ export default class TitleScene extends Phaser.Scene {
         this.bg.setOrigin(0, 0);
         this.layoutBackground();
 
-        // 底部夜色加深，讓角色與按鈕浮現
-        this.add
-            .rectangle(this.w / 2, this.h, this.w, this.h * 0.42, COLOR.NIGHT, 0.42)
-            .setOrigin(0.5, 1)
-            .setDepth(1);
+        // 底部夜色柔和漸層（多層遞增透明帶，無任何銳利邊界線）
+        this.createBottomGradient();
+    }
+
+    /**
+     * 建立底部柔和垂直漸層（12 層遞增透明帶，alpha 0 → 0.34）。
+     * @returns {void}
+     */
+    createBottomGradient() {
+        if (this.gradient) {
+            this.gradient.destroy();
+            this.gradient = null;
+        }
+
+        /** @type {any} */
+        const grad = this.add.graphics();
+        grad.setDepth(1);
+
+        const layers = 12;
+        const bandH = (this.h * 0.42) / layers;
+        const baseY = this.h;
+        for (let i = 0; i < layers; i++) {
+            const t = (i + 1) / layers;
+            const alpha = 0.34 * t * t;
+            grad.fillStyle(COLOR.NIGHT, alpha);
+            grad.fillRect(0, baseY - bandH * (i + 1), this.w, bandH + 1);
+        }
+        this.gradient = grad;
     }
 
     /**
@@ -218,8 +241,10 @@ export default class TitleScene extends Phaser.Scene {
      * @returns {void}
      */
     createCloudMonster() {
+        // 放在標題正下方、主按鈕正上方，絕不壓住標題文字
+        const scale = Math.min(0.84, Math.max(0.62, this.w / 960));
         /** @type {any} */
-        this.cloud = new CloudMonster(this, this.w * 0.78, this.h * 0.3, { scale: 0.86 });
+        this.cloud = new CloudMonster(this, this.w * 0.5, this.h * 0.39, { scale });
         this.cloud.float();
 
         // 定期打嗝
@@ -237,18 +262,21 @@ export default class TitleScene extends Phaser.Scene {
      * @returns {void}
      */
     createCast() {
-        const groundY = this.h * 0.8;
+        const groundY = this.h * 0.91;
+        const actorScale = Math.min(0.42, Math.max(0.26, Math.min(this.w / 1700, this.h / 1800)));
 
+        // 左右對稱站立，與主按鈕完全不重疊
         /** @type {any} */
-        this.tri = this.add.image(this.w * 0.19, groundY, "triceratops");
+        this.tri = this.add.image(this.w * 0.24, groundY, "triceratops");
         this.tri.setDepth(8);
-        this.tri.setScale(0.46);
+        this.tri.setScale(actorScale);
         this.tri.setOrigin(0.5, 1);
+        this.tri.setFlipX(false);
 
         /** @type {any} */
-        this.mumu = this.add.image(this.w * 0.32, groundY, "mumu");
+        this.mumu = this.add.image(this.w * 0.76, groundY, "mumu");
         this.mumu.setDepth(9);
-        this.mumu.setScale(0.46);
+        this.mumu.setScale(actorScale);
         this.mumu.setOrigin(0.5, 1);
 
         // 呼吸彈跳（squash & stretch 風格：scaleY 與 scaleX 反向）
@@ -279,13 +307,15 @@ export default class TitleScene extends Phaser.Scene {
      */
     createTitle() {
         const cx = this.w / 2;
-        const titleY = this.h * 0.24;
+        const titleSize = Math.min(50, Math.max(28, Math.floor(this.w * 0.068)));
+        const titleY = this.h * 0.16;
+        const subY = titleY + Math.max(36, titleSize * 0.92);
 
         // 標題陰影層（營造金邊立體感）
         /** @type {any} */
         const shadow = this.add
             .text(cx + 3, titleY + 4, "木木與星聲恐龍谷", {
-                font: font(52),
+                font: font(titleSize),
                 color: "#1b2440",
                 align: "center"
             })
@@ -296,19 +326,19 @@ export default class TitleScene extends Phaser.Scene {
         /** @type {any} */
         this.titleText = this.add
             .text(cx, titleY, "木木與星聲恐龍谷", {
-                font: font(52),
+                font: font(titleSize),
                 color: "#fff3b0",
                 align: "center",
                 stroke: "#b8860b",
-                strokeThickness: 7
+                strokeThickness: Math.max(4, Math.round(titleSize * 0.135))
             })
             .setOrigin(0.5)
             .setDepth(11);
 
         /** @type {any} */
         const sub = this.add
-            .text(cx, titleY + 48, "Mumu and the Star-Song Valley", {
-                font: font(17),
+            .text(cx, subY, "Mumu and the Star-Song Valley", {
+                font: font(Math.max(13, Math.min(17, Math.floor(this.w * 0.017)))),
                 color: "#dce8fb"
             })
             .setOrigin(0.5)
@@ -331,14 +361,15 @@ export default class TitleScene extends Phaser.Scene {
      */
     createStartButton() {
         const cx = this.w / 2;
-        const cy = this.h * 0.63;
+        const cy = this.h * 0.60;
         const label = "出發找星星";
         const padX = 46;
         const padY = 22;
 
+        // Container 子元件必須使用相對座標 (0, 0)，否則會被容器位置雙倍平移而掉出螢幕
         /** @type {any} */
         const text = this.add
-            .text(cx, cy, label, {
+            .text(0, 0, label, {
                 font: font(28),
                 color: "#3a2a00"
             })
@@ -349,33 +380,27 @@ export default class TitleScene extends Phaser.Scene {
 
         /** @type {any} */
         const glow = this.add
-            .rectangle(cx, cy, w + 22, h + 22, COLOR.WARM, 0.3)
-            .setDepth(12);
-
-        /** @type {any} */
-        const btn = this.add
-            .rectangle(cx, cy, w, h, COLOR.WARM, 1)
-            .setStrokeStyle(4, 0xffd75e, 0.95)
-            .setDepth(13);
-        btn.setOrigin(0.5);
+            .rectangle(0, 0, w + 24, h + 24, COLOR.WARM, 0.34);
 
         // 底部厚邊（立體感）
         /** @type {any} */
         const lip = this.add
-            .rectangle(cx, cy + 6, w, h, 0xb8860b, 1)
-            .setOrigin(0.5)
-            .setDepth(12.5);
+            .rectangle(0, 6, w, h, 0xb8860b, 1);
 
-        text.setDepth(14);
+        /** @type {any} */
+        const btn = this.add
+            .rectangle(0, 0, w, h, COLOR.WARM, 1)
+            .setStrokeStyle(4, 0xfff3b0, 0.95);
 
         /** @type {any} */
         const container = this.add.container(cx, cy, [glow, lip, btn, text]);
         container.setSize(w, h);
-        container.setDepth(13);
+        container.setDepth(20);
         container.setInteractive(
             new Phaser.Geom.Rectangle(-w / 2, -h / 2, w, h),
             Phaser.Geom.Rectangle.Contains
         );
+        if (container.input) container.input.cursor = "pointer";
 
         // 保留主按鈕參考（供場景切換、動畫與驗收使用）
         this.startBtn = container;
@@ -435,6 +460,7 @@ export default class TitleScene extends Phaser.Scene {
             new Phaser.Geom.Circle(0, 0, size / 2),
             Phaser.Geom.Circle.Contains
         );
+        if (this.muteBtn.input) this.muteBtn.input.cursor = "pointer";
         this.muteBtn.on("pointerdown", () => {
             const engine = this.registry.get("sound");
             if (!engine) return;
@@ -492,12 +518,27 @@ export default class TitleScene extends Phaser.Scene {
     }
 
     /**
-     * 視窗尺寸變化時重新佈局。
+     * 視窗尺寸變化時重新佈局（尺寸變化超過 8px 時以 120ms debounce 重新建立場景）。
      * @returns {void}
      */
     handleResize() {
-        this.w = this.scale.width;
-        this.h = this.scale.height;
+        const newW = this.scale.width;
+        const newH = this.scale.height;
+
+        if (Math.abs(newW - this.w) > 8 || Math.abs(newH - this.h) > 8) {
+            // 直轉橫或視窗縮放：重新建立場景，確保極光、飄雪、標題、雲朵怪、角色與主按鈕 100% 重新對齊
+            if (this._resizeTimer) this._resizeTimer.remove();
+            this._resizeTimer = this.time.delayedCall(120, () => {
+                this._resizeTimer = null;
+                if (this.scene.isActive("WorldScene")) return;
+                this.scene.restart();
+            });
+            return;
+        }
+
+        this.w = newW;
+        this.h = newH;
         this.layoutBackground();
+        this.createBottomGradient();
     }
 }

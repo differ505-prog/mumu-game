@@ -1,0 +1,719 @@
+/* ============================================================
+   木木的桌角恐龍合奏團 — UI 樣式系統
+   色彩與間距對齊 docs/DESIGN_SYSTEM.md
+   間距一律 4/8px 倍數；所有可互動熱區 >= 44x44px
+   ============================================================ */
+
+:root {
+    --band-night-900: #0c1c3e;
+    --band-night-700: #16294f;
+    --band-glass: rgba(12, 24, 52, 0.78);
+    --band-glass-soft: rgba(12, 24, 52, 0.6);
+    --band-border: rgba(255, 250, 240, 0.18);
+    --band-cream: #fffaf0;
+    --band-ink: #2d1e15;
+    --band-gold: #ffd166;
+    --band-focus: #ffd166;
+
+    --band-role-beat: #ff7b72;
+    --band-role-bass: #4ade80;
+    --band-role-melody: #ffd166;
+    --band-role-harmony: #38bdf8;
+    --band-role-sparkle: #c084fc;
+
+    --band-r-sm: 8px;
+    --band-r-md: 12px;
+    --band-r-lg: 20px;
+    --band-r-full: 999px;
+
+    --band-s-1: 4px;
+    --band-s-2: 8px;
+    --band-s-3: 12px;
+    --band-s-4: 16px;
+    --band-s-5: 20px;
+    --band-s-6: 24px;
+    --band-s-8: 32px;
+
+    --band-touch: 44px;
+    --band-z-hud: 10;
+    --band-z-overlay: 40;
+    --band-z-toast: 60;
+
+    --band-font: "Fredoka One", "Noto Sans TC", "PingFang TC", "Hiragino Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+    --band-font-body: "Noto Sans TC", "PingFang TC", "Hiragino Sans TC", system-ui, -apple-system, sans-serif;
+}
+
+body.band-app {
+    margin: 0;
+    font-family: var(--band-font-body);
+    background: var(--band-night-900);
+    color: var(--band-cream);
+    overflow: hidden;
+}
+
+#band-game-host {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+}
+
+#band-ui-root {
+    position: fixed;
+    inset: 0;
+    z-index: var(--band-z-hud);
+    pointer-events: none;
+}
+
+#band-ui-root > * {
+    pointer-events: auto;
+}
+
+/* ---------- BandDock：底部樂手列 ---------- */
+.band-dock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--band-s-2);
+    padding: var(--band-s-2) var(--band-s-4) var(--band-s-3);
+    background: linear-gradient(to top, rgba(12, 24, 52, 0.92), rgba(12, 24, 52, 0.55) 70%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--band-border);
+    transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.band-dock--collapsed {
+    transform: translateY(calc(100% - var(--band-touch)));
+}
+
+.band-dock__toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--band-s-2);
+    flex-wrap: wrap;
+}
+
+.band-dock__filters {
+    display: flex;
+    gap: var(--band-s-1);
+    flex-wrap: wrap;
+}
+
+.band-dock__list {
+    display: flex;
+    gap: var(--band-s-2);
+    overflow-x: auto;
+    padding-bottom: var(--band-s-1);
+    scrollbar-width: thin;
+}
+
+.band-btn {
+    min-width: var(--band-touch);
+    min-height: var(--band-touch);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--band-s-2);
+    padding: var(--band-s-2) var(--band-s-3);
+    border-radius: var(--band-r-full);
+    border: 1px solid var(--band-border);
+    background: var(--band-glass);
+    color: var(--band-cream);
+    font-family: var(--band-font-body);
+    font-size: 14px;
+    cursor: pointer;
+    transition: transform 120ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.band-btn:hover {
+    background: rgba(30, 52, 96, 0.9);
+    border-color: rgba(255, 209, 102, 0.55);
+}
+
+.band-btn:active {
+    transform: scale(0.96);
+}
+
+.band-btn:focus-visible {
+    outline: 3px solid var(--band-focus);
+    outline-offset: 2px;
+}
+
+.band-btn[aria-pressed="true"],
+.band-btn--active {
+    background: rgba(255, 209, 102, 0.22);
+    border-color: var(--band-gold);
+}
+
+/* Demo 模式鎖定項目：柔和降飽和 + 虛線邊框，暗示「正式版解鎖」而非故障 */
+.band-btn--locked {
+    opacity: 0.55;
+    border-style: dashed;
+    cursor: not-allowed;
+}
+
+.band-btn--locked:hover {
+    opacity: 0.72;
+}
+
+/* Demo 願望清單引導卡 */
+.band-demo-lock {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+    margin-top: 12px;
+    padding: 12px 16px;
+    border: 1px solid rgba(255, 209, 102, 0.4);
+    border-radius: 12px;
+    background: rgba(255, 209, 102, 0.08);
+}
+
+.band-demo-lock__title {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--band-text-dim);
+}
+
+.band-btn--primary {
+    background: linear-gradient(180deg, rgba(255, 209, 102, 0.28), rgba(255, 209, 102, 0.16));
+    border-color: var(--band-gold);
+    color: var(--band-gold);
+    font-weight: 600;
+}
+
+.band-btn__icon {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 auto;
+}
+
+/* ---------- 樂手卡片 ---------- */
+.band-card {
+    position: relative;
+    flex: 0 0 auto;
+    width: 92px;
+    min-height: var(--band-touch);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--band-s-1);
+    padding: var(--band-s-2);
+    border-radius: var(--band-r-md);
+    border: 1px solid var(--band-border);
+    background: var(--band-glass);
+    color: var(--band-cream);
+    cursor: grab;
+    user-select: none;
+    transition: transform 120ms ease, box-shadow 160ms ease;
+}
+
+.band-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
+}
+
+.band-card:active {
+    cursor: grabbing;
+}
+
+.band-card:focus-visible {
+    outline: 3px solid var(--band-focus);
+    outline-offset: 2px;
+}
+
+.band-card--locked {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.band-card__role {
+    width: 100%;
+    height: 4px;
+    border-radius: var(--band-r-full);
+    background: var(--role-color, var(--band-gold));
+}
+
+.band-card__avatar {
+    width: 40px;
+    height: 40px;
+}
+
+.band-card__name {
+    font-size: 12px;
+    text-align: center;
+    line-height: 1.2;
+    word-break: break-word;
+}
+
+.band-card__lock {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    padding: var(--band-s-2);
+    text-align: center;
+    background: rgba(12, 24, 52, 0.55);
+    border-radius: var(--band-r-md);
+}
+
+/* ---------- 抽屜面板 / 彈窗 ---------- */
+.band-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    background: rgba(5, 12, 30, 0.55);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    z-index: var(--band-z-overlay);
+}
+
+.band-overlay--hidden {
+    display: none;
+}
+
+.band-panel {
+    margin-left: auto;
+    width: min(400px, 92vw);
+    height: 100%;
+    overflow-y: auto;
+    padding: var(--band-s-5);
+    background: var(--band-glass);
+    border-left: 1px solid var(--band-border);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    display: flex;
+    flex-direction: column;
+    gap: var(--band-s-5);
+}
+
+.band-modal {
+    margin: auto;
+    width: min(880px, 92vw);
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: var(--band-s-6);
+    border-radius: var(--band-r-lg);
+    background: var(--band-cream);
+    color: var(--band-ink);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: var(--band-s-4);
+}
+
+.band-modal__title {
+    font-family: var(--band-font);
+    font-size: 22px;
+    margin: 0;
+}
+
+.band-section__title {
+    font-family: var(--band-font);
+    font-size: 15px;
+    margin: 0 0 var(--band-s-2);
+    color: var(--band-gold);
+    letter-spacing: 0.04em;
+}
+
+.band-panel .band-section__title {
+    color: var(--band-gold);
+}
+
+.band-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: var(--band-s-3);
+}
+
+.band-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--band-s-1);
+    font-size: 13px;
+}
+
+.band-field__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--band-s-2);
+}
+
+.band-slider {
+    width: 100%;
+    min-height: var(--band-touch);
+    accent-color: var(--band-gold);
+}
+
+/* ---------- 圖鑑卡片 ---------- */
+.band-codex-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--band-s-1);
+    padding: var(--band-s-3);
+    border-radius: var(--band-r-md);
+    border: 1px solid rgba(45, 30, 21, 0.18);
+    background: rgba(255, 255, 255, 0.72);
+}
+
+.band-codex-card--locked {
+    background: rgba(45, 30, 21, 0.06);
+}
+
+.band-codex-card__avatar {
+    width: 64px;
+    height: 64px;
+    align-self: center;
+}
+
+.band-codex-card__name {
+    font-family: var(--band-font);
+    font-size: 15px;
+    margin: 0;
+}
+
+.band-codex-card__story {
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 0;
+    color: rgba(45, 30, 21, 0.8);
+}
+
+.band-codex-card__clue {
+    font-size: 12px;
+    line-height: 1.5;
+    margin: 0;
+    padding: var(--band-s-2);
+    border-radius: var(--band-r-sm);
+    background: rgba(255, 209, 102, 0.2);
+    border-left: 3px solid var(--band-gold);
+}
+
+.band-tag {
+    display: inline-block;
+    padding: 2px var(--band-s-2);
+    border-radius: var(--band-r-full);
+    font-size: 11px;
+    font-weight: 700;
+    color: #16294f;
+    background: var(--role-color, var(--band-gold));
+}
+
+.band-codex-card__actions {
+    display: flex;
+    gap: var(--band-s-1);
+    flex-wrap: wrap;
+}
+
+/* ---------- 通知卡 / 番茄鐘 / 進度 ---------- */
+.band-toast-stack {
+    position: absolute;
+    top: var(--band-s-4);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: var(--band-s-2);
+    z-index: var(--band-z-toast);
+    pointer-events: none;
+}
+
+.band-toast {
+    min-width: 260px;
+    max-width: 92vw;
+    padding: var(--band-s-3) var(--band-s-4);
+    border-radius: var(--band-r-md);
+    background: linear-gradient(135deg, rgba(255, 209, 102, 0.95), rgba(255, 159, 69, 0.92));
+    color: #3b2a10;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+    border: 1px solid rgba(255, 250, 240, 0.5);
+    animation: band-toast-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.band-toast__title {
+    font-family: var(--band-font);
+    font-size: 15px;
+    margin: 0 0 var(--band-s-1);
+}
+
+.band-toast__desc {
+    font-size: 13px;
+    margin: 0;
+    line-height: 1.45;
+}
+
+@keyframes band-toast-in {
+    from { opacity: 0; transform: translateY(-14px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.band-pomo {
+    position: absolute;
+    top: var(--band-s-4);
+    left: var(--band-s-4);
+    display: flex;
+    align-items: center;
+    gap: var(--band-s-2);
+    padding: var(--band-s-2) var(--band-s-3);
+    border-radius: var(--band-r-full);
+    background: var(--band-glass);
+    border: 1px solid var(--band-border);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    font-size: 13px;
+}
+
+.band-pomo__time {
+    font-family: var(--band-font);
+    font-size: 18px;
+    min-width: 56px;
+    text-align: center;
+}
+
+.band-progress {
+    height: 8px;
+    border-radius: var(--band-r-full);
+    background: rgba(45, 30, 21, 0.14);
+    overflow: hidden;
+}
+
+.band-progress__fill {
+    height: 100%;
+    border-radius: var(--band-r-full);
+    background: linear-gradient(90deg, var(--band-role-beat), var(--band-gold));
+    transition: width 220ms ease;
+}
+
+/* ---------- 底部窄條模式 ---------- */
+body.bar-mode {
+    background: transparent;
+}
+
+body.bar-mode #band-game-host {
+    background: transparent;
+}
+
+body.bar-mode .band-dock {
+    background: rgba(12, 24, 52, 0.7);
+}
+
+.band-dock__float {
+    position: absolute;
+    right: var(--band-s-4);
+    bottom: var(--band-s-4);
+    width: var(--band-touch);
+    height: var(--band-touch);
+    border-radius: var(--band-r-full);
+    border: 1px solid var(--band-border);
+    background: var(--band-glass);
+    color: var(--band-cream);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.band-dock__float:focus-visible {
+    outline: 3px solid var(--band-focus);
+    outline-offset: 2px;
+}
+
+/* ---------- 錯誤恢復卡 ---------- */
+.band-error {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5, 12, 30, 0.92);
+    z-index: 100;
+}
+
+.band-error__card {
+    max-width: 420px;
+    padding: var(--band-s-6);
+    border-radius: var(--band-r-lg);
+    background: var(--band-glass);
+    border: 1px solid var(--band-border);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: var(--band-s-3);
+}
+
+.band-error__card h1 {
+    font-family: var(--band-font);
+    font-size: 22px;
+    margin: 0;
+}
+
+.band-error__card p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.band-error__title {
+    font-family: var(--band-font);
+    font-size: 22px;
+    margin: 0;
+}
+
+.band-error__text {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* ---------- 離線提示 ---------- */
+.band-notice {
+    position: fixed;
+    left: 50%;
+    bottom: var(--band-s-4);
+    transform: translateX(-50%);
+    padding: var(--band-s-2) var(--band-s-4);
+    border-radius: var(--band-r-full);
+    background: var(--band-glass);
+    border: 1px solid var(--band-border);
+    color: var(--band-cream);
+    font-size: 13px;
+    z-index: 60;
+}
+
+/* ---------- 螢幕閱讀器專用（視覺隱藏） ---------- */
+.band-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* ---------- 頁尾（右上角極簡，避免與底部 BandDock 重疊） ---------- */
+.band-footer {
+    position: fixed;
+    top: var(--band-s-2);
+    right: var(--band-s-2);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--band-s-3);
+    padding: 2px var(--band-s-2);
+    background: rgba(12, 24, 52, 0.38);
+    border-radius: var(--band-r-full);
+    color: var(--band-text-dim);
+    font-size: 10px;
+    line-height: 1.4;
+    pointer-events: none;
+    z-index: 40;
+    opacity: 0.75;
+    transition: opacity 180ms ease;
+}
+
+.band-footer:hover,
+.band-footer:focus-within {
+    opacity: 1;
+}
+
+.band-footer__links {
+    display: flex;
+    gap: var(--band-s-3);
+    flex-wrap: wrap;
+}
+
+.band-footer__link {
+    color: inherit;
+    text-decoration: none;
+    pointer-events: auto;
+}
+
+.band-footer__link:hover,
+.band-footer__link:focus-visible {
+    color: var(--band-gold);
+    text-decoration: underline;
+}
+
+.band-footer__meta {
+    margin: 0;
+    display: flex;
+    gap: var(--band-s-1);
+    align-items: center;
+}
+
+.band-footer__sep {
+    opacity: 0.6;
+}
+
+/* 窄條模式：頁尾收合為最小資訊列，避免遮擋桌角視野 */
+body.bar-mode .band-footer {
+    font-size: 9px;
+    padding: 1px var(--band-s-2);
+    top: var(--band-s-1);
+    right: var(--band-s-1);
+}
+
+body.bar-mode .band-footer__links {
+    display: none;
+}
+
+/* ---------- RWD / 觸控 ---------- */
+@media (max-width: 768px) {
+    .band-dock__list {
+        gap: var(--band-s-1);
+    }
+    .band-card {
+        width: 76px;
+    }
+    .band-panel {
+        width: 100%;
+    }
+    .band-modal {
+        width: 96vw;
+        padding: var(--band-s-4);
+    }
+    .band-grid {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    }
+}
+
+@media (max-width: 480px) {
+    .band-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .band-pomo {
+        top: var(--band-s-2);
+        left: var(--band-s-2);
+        padding: var(--band-s-1) var(--band-s-2);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .band-toast {
+        animation: none;
+    }
+    .band-btn,
+    .band-card {
+        transition: none;
+    }
+}
+
+/* ---------- 隱藏動態捲軸（桌面窄條） ---------- */
+body.bar-mode .band-dock__list {
+    scrollbar-width: none;
+}
+
+body.bar-mode .band-dock__list::-webkit-scrollbar {
+    display: none;
+}

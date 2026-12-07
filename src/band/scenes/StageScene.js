@@ -1,0 +1,1017 @@
+/**
+ * 主箱庭舞台場景（3 生態、3 天氣、6 演奏席位拖放與營地彩蛋）。
+ *
+ * - 背景 `cover` 滿版自適應，切換生態時平滑淡入淡出。
+ * - `barMode = true` 時隱藏不透明天空底色，只保留雪地前景、恐龍與發光粒子。
+ * - 地面 6 個弧形發光演奏席位（熱區 >= 72x72px）。
+ * - 嚴格實作 `handleResize`：桌機 1280x720、窄條 1280x260、手機 390x844 零重疊零裁切。
+ */
+
+import { THEMES, WEATHERS, PROPS, STAGE_SLOTS, ROLE_COLORS } from "../data/config.js";
+import { getDinoById } from "../data/dinos.js";
+import DinoPuppet from "../graphics/DinoPuppet.js";
+import { t } from "../i18n/i18n.js";
+
+/** 席位熱區尺寸（px）。 */
+const SLOT_HIT = 72;
+
+/** 手機斷點：寬度低於此值時席位改為錯落兩排。 */
+const MOBILE_BREAKPOINT = 640;
+
+/** 手機版席位水平間距（px，必須 >= 96 以免重疊）。 */
+const MOBILE_GAP = 96;
+
+/**
+ * 產生正多邊形星形頂點座標（供流星召喚星使用）。
+ *
+ * @param {number} outer 外徑
+ * @param {number} points 角數
+ * @param {number} rotation 起始旋轉角（弧度）
+ * @returns {Array<{ x: number, y: number }>}
+ */
+function starPoints(outer, points, rotation) {
+    /** @type {Array<{ x: number, y: number }>} */
+    const list = [];
+    const inner = outer * 0.45;
+    for (let i = 0; i < points * 2; i++) {
+        const radius = i % 2 === 0 ? outer : inner;
+        const angle = rotation + (i * Math.PI) / points;
+        list.push({ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
+    }
+    return list;
+}
+
+export default class StageScene extends Phaser.Scene {
+    constructor() {
+        super({ key: "StageScene" });
+    }
+
+    /**
+     * @returns {void}
+     */
+    create() {
+        this.themeId = "snow-night";
+        this.weatherId = "snow";
+        this.propId = "campfire";
+        this.barMode = false;
+
+        // 從存檔還原世界狀態（theme / weather / prop / barMode）
+        const saved = (typeof window !== "undefined" && window.bandApp && window.bandApp.save) || null;
+        if (saved) {
+            if (THEMES[saved.theme]) this.themeId = saved.theme;
+            if (WEATHERS[saved.weather]) this.weatherId = saved.weather;
+            if (PROPS[saved.prop]) this.propId = saved.prop;
+            if (saved.barMode === true) this.barMode = true;
+        }
+
+        /** @type {any[]} */
+        this.slotViews = [];
+        /** @type {any[]} */
+        this.puppets = [];
+        /** @type {any[]} */
+        this.weatherParticles = [];
+        /** @type {any} */
+        this.eggView = null;
+        /** @type {any} */
+        this.eggProgress = 0;
+        /** @type {string|null} */
+        this.lastPointerRegion = null;
+        /** @type {any} */
+        this.meteorStar = null;
+
+        if (this.barMode) {
+            this.cameras.main.setBackgroundColor("rgba(0,0,0,0)");
+        } else {
+            this.cameras.main.setBackgroundColor("#0c1c3e");
+        }
+
+        /** @type {any} */
+        this.bg = this.add.image(0, 0, "theme:snow-night").setOrigin(0.5).setDepth(-20);
+        /** @type {any} */
+        this.bgNext = this.add.image(0, 0, "theme:snow-night").setOrigin(0.5).setAlpha(0).setDepth(-19);
+        /** @type {any} */
+        this.ground = this.add.graphics().setDepth(-5);
+        /** @type {any} */
+        this.slotLayer = this.add.container(0, 0).setDepth(0);
+        /** @type {any} */
+        this.puppetLayer = this.add.container(0, 0).setDepth(10);
+        /** @type {any} */
+        this.propLayer = this.add.container(0, 0).setDepth(5);
+
+        this.createGround();
+        this.createSlots();
+        this.createProps();
+        this.startWeather("snow");
+        this.createMeteorStar();
+
+        this.scale.on("resize", this.handleResize, this);
+        this.handleResize();
+
+        this.input.on("dragstart", this.onDragStart, this);
+        this.input.on("dragend", this.onDragEnd, this);
+        this.input.on("drag", this.onDrag, this);
+
+        // 桌角窄條模式：天空區滑鼠穿透（僅桌面版生效）
+        this.input.on("pointermove", this.onPointerMove, this);
+        this.input.on("pointerdown", this.onPointerMove, this);
+        // 指標離開畫布（移到底部 DOM 工具列）→ 立即恢復可點擊，避免工具列被穿透
+        this.input.on("pointerout", this.onPointerOut, this);
+
+        // HTML5 拖放：從 BandDock 拖恐龍卡片上舞台
+        this.bindHtml5Drop();
+
+        // 舞台就緒 → 立即渲染已存檔／預設樂團
+        if (typeof window !== "undefined" && window.bandApp && typeof window.bandApp.syncSlots === "function") {
+            window.bandApp.syncSlots();
+        }
+    }
+
+    /**
+     * 建立夜空「流星召喚星」（右上角可點擊的五角星，熱區 >= 56x56px）。
+     * @returns {void}
+     */
+    createMeteorStar() {
+        if (this.meteorStar) return;
+        const gfx = this.add.graphics().setDepth(25);
+        const zone = this.add.zone(0, 0, 60, 60).setInteractive({ useHandCursor: true });
+        zone.setName("meteor-star");
+        zone.on("pointerdown", () => {
+            if (typeof window !== "undefined" && window.bandApp && typeof window.bandApp.summonMeteorShower === "function") {
+                window.bandApp.summonMeteorShower();
+            }
+        });
+        this.meteorStar = { gfx, zone };
+        this.tweens.add({
+            targets: gfx,
+            alpha: { from: 0.55, to: 1 },
+            duration: 900,
+            yoyo: true,
+            repeat: -1,
+            ease: "Sine.easeInOut"
+        });
+        this.layoutMeteorStar();
+    }
+
+    /**
+     * 定位流星召喚星（右上夜空）。
+     * @returns {void}
+     */
+    layoutMeteorStar() {
+        if (!this.meteorStar) return;
+        const w = this.scale.width;
+        const h = this.scale.height;
+        const x = w - 64;
+        const y = Math.max(52, h * 0.16);
+        this.meteorStar.zone.setPosition(x, y);
+        this.meteorStar.gfx.setPosition(x, y);
+        this.meteorStar.gfx.clear();
+        this.meteorStar.gfx.fillStyle(0xffd166, 1);
+        this.meteorStar.gfx.fillPoints(starPoints(22, 5, -Math.PI / 2), true);
+        this.meteorStar.gfx.lineStyle(3, 0x2d1e15, 1);
+        this.meteorStar.gfx.strokePoints(starPoints(22, 5, -Math.PI / 2), true);
+        this.meteorStar.gfx.fillStyle(0xfff6d8, 0.85);
+        this.meteorStar.gfx.fillCircle(0, 0, 6);
+    }
+
+    /**
+     * 綁定 HTML5 `dragover` / `drop`（讓 BandDock 卡片可拖上舞台）。
+     * @returns {void}
+     */
+    bindHtml5Drop() {
+        const canvas = this.game && this.game.canvas ? this.game.canvas : null;
+        if (!canvas || typeof canvas.addEventListener !== "function") return;
+
+        /** @type {(e: any) => void} */
+        this.onHtmlDragOver = (e) => {
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+            const point = this.canvasToWorld(e.clientX, e.clientY);
+            const index = this.findSlotAt(point.x, point.y);
+            for (let i = 0; i < this.slotViews.length; i++) {
+                this.slotViews[i].hovered = i === index;
+            }
+            this.layoutSlots();
+        };
+
+        /** @type {(e: any) => void} */
+        this.onHtmlDrop = (e) => {
+            e.preventDefault();
+            const raw = e.dataTransfer ? e.dataTransfer.getData("text/plain") : "";
+            let dinoId = String(raw || "");
+            if (dinoId.startsWith("dino:")) dinoId = dinoId.slice(5);
+            else {
+                const custom = e.dataTransfer ? e.dataTransfer.getData("application/x-mumu-dino") : "";
+                if (custom) dinoId = String(custom);
+            }
+            if (!dinoId) return;
+            const point = this.canvasToWorld(e.clientX, e.clientY);
+            let index = this.findSlotAt(point.x, point.y);
+            if (index < 0) index = this.nearestSlot(point.x, point.y);
+            if (index >= 0) this.emitEvent("slot-drop", { index, dinoId });
+            for (let i = 0; i < this.slotViews.length; i++) this.slotViews[i].hovered = false;
+            this.layoutSlots();
+        };
+
+        canvas.addEventListener("dragover", this.onHtmlDragOver);
+        canvas.addEventListener("drop", this.onHtmlDrop);
+    }
+
+    /**
+     * 瀏覽器座標 → Phaser 世界座標。
+     *
+     * @param {number} clientX
+     * @param {number} clientY
+     * @returns {{ x: number, y: number }}
+     */
+    canvasToWorld(clientX, clientY) {
+        const canvas = this.game && this.game.canvas ? this.game.canvas : null;
+        let x = Number(clientX) || 0;
+        let y = Number(clientY) || 0;
+        try {
+            if (canvas && typeof canvas.getBoundingClientRect === "function") {
+                const rect = canvas.getBoundingClientRect();
+                x = x - rect.left;
+                y = y - rect.top;
+            }
+        } catch {
+            // 取不到 rect → 以視窗座標近似
+        }
+        const ratioX = (this.game && this.game.scale && this.game.scale.displayScale) ? this.game.scale.displayScale.x : 1;
+        const ratioY = (this.game && this.game.scale && this.game.scale.displayScale) ? this.game.scale.displayScale.y : 1;
+        return { x: x * ratioX, y: y * ratioY };
+    }
+
+    /**
+     * 找出離指定座標最近的席位索引。
+     *
+     * @param {number} x
+     * @param {number} y
+     * @returns {number}
+     */
+    nearestSlot(x, y) {
+        const positions = this.slotPositions();
+        let best = -1;
+        let bestDist = Infinity;
+        for (let i = 0; i < positions.length; i++) {
+            const dx = positions[i].x - x;
+            const dy = positions[i].y - y;
+            const dist = dx * dx + dy * dy;
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * 指標離開 Phaser 畫布（通常是移到底部 DOM 工具列）。
+     * @returns {void}
+     */
+    onPointerOut() {
+        if (!this.barMode) return;
+        if (this.lastPointerRegion === "interactive") return;
+        this.lastPointerRegion = "interactive";
+        const bridge = typeof window !== "undefined" ? window.mumuDesktop : null;
+        if (!bridge || typeof bridge.reportPointerRegion !== "function") return;
+        try {
+            bridge.reportPointerRegion("interactive");
+        } catch {
+            // 恢復失敗靜默忽略
+        }
+    }
+
+    /**
+     * 指標移動 → 判斷位於「可互動區」（席位／道具／恐龍）或「天空區」。
+     *
+     * 天空區會回報給 Electron 主行程開啟滑鼠穿透（`setIgnoreMouseEvents(true, { forward: true })`），
+     * 讓窄條模式的透明天空不會擋住底下桌面；滑回恐龍或工具列時立即恢復可點擊。
+     *
+     * @param {any} pointer
+     * @returns {void}
+     */
+    onPointerMove(pointer) {
+        if (!this.barMode) return;
+        const bridge = typeof window !== "undefined" ? window.mumuDesktop : null;
+        if (!bridge || typeof bridge.reportPointerRegion !== "function") return;
+
+        const region = this.isInteractivePoint(pointer.worldX, pointer.worldY) ? "interactive" : "sky";
+        if (region === this.lastPointerRegion) return;
+        this.lastPointerRegion = region;
+        try {
+            bridge.reportPointerRegion(region);
+        } catch {
+            // 穿透切換失敗靜默忽略（主行程可能尚未就緒）
+        }
+    }
+
+    /**
+     * 判斷世界座標是否落在可互動元素上（席位／道具／恐龍）。
+     *
+     * @param {number} x
+     * @param {number} y
+     * @returns {boolean}
+     */
+    isInteractivePoint(x, y) {
+        for (const view of this.slotViews) {
+            if (!view || !view.zone) continue;
+            if (this.pointInZone(view.zone, x, y)) return true;
+        }
+        for (const propId of Object.keys(this.propViews)) {
+            const view = this.propViews[propId];
+            if (!view || !view.zone) continue;
+            if (this.pointInZone(view.zone, x, y)) return true;
+        }
+        for (const puppet of this.puppets) {
+            if (!puppet) continue;
+            const half = 44;
+            if (Math.abs(x - puppet.x) <= half && Math.abs(y - puppet.y) <= half) return true;
+        }
+        return false;
+    }
+
+    /**
+     * 判斷世界座標是否落在矩形熱區內。
+     *
+     * @param {any} zone
+     * @param {number} x
+     * @param {number} y
+     * @returns {boolean}
+     */
+    pointInZone(zone, x, y) {
+        try {
+            const bounds = typeof zone.getBounds === "function" ? zone.getBounds() : null;
+            if (!bounds) return false;
+            return x >= bounds.x && x <= bounds.x + bounds.width && y >= bounds.y && y <= bounds.y + bounds.height;
+        } catch {
+            return false;
+        }
+    }
+
+    /**
+     * 繪製雪地前景。
+     * @returns {void}
+     */
+    createGround() {
+        this.ground.clear();
+        const w = this.scale.width;
+        const groundY = this.groundY();
+        this.ground.fillStyle(0xf3f8ff, this.barMode ? 0.92 : 0.96);
+        this.ground.fillEllipse(w / 2, groundY + 26, w * 1.35, 150);
+        this.ground.fillStyle(0xd8e6f7, 0.5);
+        this.ground.fillEllipse(w / 2, groundY + 52, w * 1.2, 90);
+    }
+
+    /**
+     * 取得雪地基準線 Y。
+     * @returns {number}
+     */
+    groundY() {
+        const h = this.scale.height;
+        return this.barMode ? h - 62 : Math.min(h - 120, h * 0.82);
+    }
+
+    /**
+     * 建立 6 個弧形發光席位。
+     * @returns {void}
+     */
+    createSlots() {
+        for (let i = 0; i < STAGE_SLOTS; i++) {
+            const glow = this.add.graphics();
+            const ring = this.add.graphics();
+            const label = this.add
+                .text(0, 0, String(i + 1), {
+                    font: "700 13px " + '"PingFang TC", system-ui, sans-serif',
+                    color: "#16294f"
+                })
+                .setOrigin(0.5)
+                .setAlpha(0.6);
+            const zone = this.add.zone(0, 0, SLOT_HIT, SLOT_HIT).setInteractive({ useHandCursor: true });
+            zone.setName("slot-zone-" + i);
+            zone.on("pointerdown", () => this.onSlotPointerDown(i));
+            zone.on("pointerover", () => this.setSlotHover(i, true));
+            zone.on("pointerout", () => this.setSlotHover(i, false));
+            this.slotLayer.add([glow, ring, label, zone]);
+            this.slotViews.push({ glow, ring, label, zone, index: i, hovered: false });
+        }
+    }
+
+    /**
+     * 計算 6 個席位的座標。
+     * @returns {Array<{x: number, y: number}>}
+     */
+    slotPositions() {
+        const w = this.scale.width;
+        const h = this.scale.height;
+        const gy = this.groundY();
+
+        // 手機版（w < 640）：6 席改為錯落兩排（前排 3 席、後排 3 席），水平間距 >= 96px
+        if (w < MOBILE_BREAKPOINT) {
+            const perRow = 3;
+            const gap = Math.max(MOBILE_GAP, (w - 40) / (perRow - 1 + 0.0001));
+            const startX = w / 2 - (gap * (perRow - 1)) / 2;
+            /** @type {Array<{x: number, y: number}>} */
+            const mobile = [];
+            for (let i = 0; i < STAGE_SLOTS; i++) {
+                const row = Math.floor(i / perRow);
+                const col = i % perRow;
+                const x = startX + col * gap;
+                // 前排較低、後排較高，形成錯落階梯
+                const y = gy - 26 - row * 74;
+                mobile.push({ x, y });
+            }
+            return mobile;
+        }
+
+        const spread = Math.min(w - 120, this.barMode ? 1080 : 1000);
+        const startX = w / 2 - spread / 2;
+        /** @type {Array<{x: number, y: number}>} */
+        const list = [];
+        for (let i = 0; i < STAGE_SLOTS; i++) {
+            const t = i / (STAGE_SLOTS - 1);
+            const x = startX + t * spread;
+            // 弧形排列：中央略高
+            const y = gy - Math.sin(t * Math.PI) * (this.barMode ? 26 : 48);
+            list.push({ x, y });
+        }
+        if (h < 420) {
+            for (const p of list) p.y = gy - 12;
+        }
+        return list;
+    }
+
+    /**
+     * 繪製席位弧線與發光。
+     * @returns {void}
+     */
+    layoutSlots() {
+        const positions = this.slotPositions();
+        for (let i = 0; i < this.slotViews.length; i++) {
+            const view = this.slotViews[i];
+            const p = positions[i];
+            view.glow.setPosition(p.x, p.y + 26);
+            view.ring.setPosition(p.x, p.y + 26);
+            view.label.setPosition(p.x, p.y + 26);
+            view.zone.setPosition(p.x, p.y + 8);
+            view.glow.clear();
+            view.glow.fillStyle(0xffffff, view.hovered ? 0.3 : 0.14);
+            view.glow.fillEllipse(0, 0, 96, 30);
+            view.ring.clear();
+            view.ring.lineStyle(3, view.hovered ? 0xffd166 : 0xffffff, view.hovered ? 0.95 : 0.5);
+            view.ring.strokeEllipse(0, 0, 88, 26);
+        }
+    }
+
+    /**
+     * 建立營地道具（營火／星光樹／恐龍蛋／提燈）。
+     * @returns {void}
+     */
+    createProps() {
+        this.propViews = {};
+        const props = [
+            { id: "campfire", kind: "campfire" },
+            { id: "star-tree", kind: "tree" },
+            { id: "dino-egg", kind: "egg" },
+            { id: "lantern", kind: "lantern" }
+        ];
+        for (const prop of props) {
+            const gfx = this.add.graphics();
+            const zone = this.add.zone(0, 0, 76, 76).setInteractive({ useHandCursor: true });
+            zone.setName("prop-" + prop.id);
+            zone.on("pointerdown", () => this.onPropClick(prop.id));
+            this.propLayer.add([gfx, zone]);
+            this.propViews[prop.id] = { gfx, zone, kind: prop.kind };
+        }
+        this.drawProps();
+    }
+
+    /**
+     * 依目前道具設定繪製。
+     * @returns {void}
+     */
+    drawProps() {
+        const gy = this.groundY();
+        const w = this.scale.width;
+        const positions = {
+            campfire: { x: w * 0.12, y: gy - 16 },
+            "star-tree": { x: w * 0.88, y: gy - 20 },
+            "dino-egg": { x: w * 0.5, y: gy - 58 },
+            lantern: { x: w * 0.24, y: gy - 44 }
+        };
+        for (const id of Object.keys(this.propViews)) {
+            const view = this.propViews[id];
+            const p = positions[id] || { x: 40, y: gy };
+            view.gfx.setPosition(p.x, p.y);
+            view.zone.setPosition(p.x, p.y);
+            view.gfx.clear();
+            const active = this.propId === id;
+            view.gfx.setAlpha(active ? 1 : 0.45);
+            this.drawPropShape(view.gfx, view.kind);
+        }
+    }
+
+    /**
+     * 繪製單一道具形狀。
+     * @param {any} g
+     * @param {string} kind
+     * @returns {void}
+     */
+    drawPropShape(g, kind) {
+        const ink = 0x2d1e15;
+        g.lineStyle(3, ink, 1);
+        if (kind === "campfire") {
+            g.fillStyle(0x8c4a2f, 1);
+            g.fillTriangle(-18, 18, 18, 18, 0, -12);
+            g.strokeTriangle(-18, 18, 18, 18, 0, -12);
+            g.fillStyle(0xff9f45, 1);
+            g.fillTriangle(-11, 18, 11, 18, 0, -4);
+            g.strokeTriangle(-11, 18, 11, 18, 0, -4);
+            g.fillStyle(0xffd166, 1);
+            g.fillCircle(0, 8, 6);
+        } else if (kind === "tree") {
+            g.fillStyle(0x4a3728, 1);
+            g.fillRoundedRect(-5, -6, 10, 26, 3);
+            g.strokeRoundedRect(-5, -6, 10, 26, 3);
+            g.fillStyle(0x3f624d, 1);
+            g.fillTriangle(0, -46, 26, 2, -26, 2);
+            g.strokeTriangle(0, -46, 26, 2, -26, 2);
+            g.fillStyle(0xfff3b0, 1);
+            g.fillCircle(-8, -18, 3);
+            g.fillCircle(10, -10, 3);
+            g.fillCircle(2, -30, 3);
+        } else if (kind === "egg") {
+            g.fillStyle(0xfff0c2, 1);
+            g.fillEllipse(0, 4, 34, 44);
+            g.strokeEllipse(0, 4, 34, 44);
+            g.fillStyle(0xffd166, 1);
+            g.fillCircle(0, 2, 4);
+        } else {
+            g.fillStyle(0x3f4756, 1);
+            g.fillRoundedRect(-12, -20, 24, 30, 6);
+            g.strokeRoundedRect(-12, -20, 24, 30, 6);
+            g.fillStyle(0xffd166, 1);
+            g.fillRoundedRect(-8, -14, 16, 16, 4);
+            g.strokeRoundedRect(-8, -14, 16, 16, 4);
+        }
+    }
+
+    /**
+     * 啟動天氣粒子。
+     * @param {string} weatherId
+     * @returns {void}
+     */
+    startWeather(weatherId) {
+        this.weatherId = weatherId;
+        for (const p of this.weatherParticles) {
+            try {
+                p.destroy();
+            } catch {
+                // 忽略
+            }
+        }
+        this.weatherParticles.length = 0;
+        const count = this.barMode ? 26 : 60;
+        const color = (WEATHERS[weatherId] || WEATHERS.snow).color;
+        for (let i = 0; i < count; i++) {
+            const x = Phaser.Math.Between(0, this.scale.width);
+            const y = Phaser.Math.Between(0, this.scale.height);
+            const dot = this.add.circle(x, y, Phaser.Math.FloatBetween(1.5, 3.4), color, 0.85).setDepth(20);
+            const speed = weatherId === "starfall" ? Phaser.Math.Between(160, 300) : Phaser.Math.Between(28, 70);
+            this.tweens.add({
+                targets: dot,
+                y: this.scale.height + 12,
+                x: dot.x + (weatherId === "snow" ? Phaser.Math.Between(-24, 24) : 0),
+                duration: speed * 10,
+                repeat: -1,
+                delay: Phaser.Math.Between(0, 4000),
+                ease: "Linear"
+            });
+            this.weatherParticles.push(dot);
+        }
+    }
+
+    /**
+     * 道具點擊互動。
+     * @param {string} propId
+     * @returns {void}
+     */
+    onPropClick(propId) {
+        const colors = { campfire: 0xff9f45, "star-tree": 0xbae6fd, "dino-egg": 0xfff0c2, lantern: 0xffd166 };
+        this.burstParticles(colors[propId] || 0xffd166, propId === "campfire" ? 16 : 10);
+        this.tweens.add({
+            targets: this.propViews[propId].gfx,
+            scaleX: 1.12,
+            scaleY: 1.12,
+            duration: 110,
+            yoyo: true,
+            ease: "Sine.easeOut"
+        });
+        this.emitEvent("prop-interact", propId);
+    }
+
+    /**
+     * 迸出粒子。
+     * @param {number} color
+     * @param {number} count
+     * @returns {void}
+     */
+    burstParticles(color, count) {
+        const origin = this.propLayer ? this.propLayer : this;
+        const w = this.scale.width;
+        const h = this.scale.height;
+        for (let i = 0; i < count; i++) {
+            const x = Phaser.Math.Between(Math.floor(w * 0.05), Math.floor(w * 0.95));
+            const y = Phaser.Math.Between(Math.floor(h * 0.45), Math.floor(h * 0.9));
+            const spark = this.add.circle(x, y, Phaser.Math.FloatBetween(2, 4), color, 0.95).setDepth(30);
+            this.tweens.add({
+                targets: spark,
+                y: y - Phaser.Math.Between(30, 90),
+                alpha: 0,
+                duration: Phaser.Math.Between(600, 1200),
+                ease: "Cubic.easeOut",
+                onComplete: () => spark.destroy()
+            });
+        }
+        void origin;
+    }
+
+    /**
+     * 席位 hover 樣式。
+     * @param {number} index
+     * @param {boolean} hovered
+     * @returns {void}
+     */
+    setSlotHover(index, hovered) {
+        const view = this.slotViews[index];
+        if (!view) return;
+        view.hovered = hovered;
+        this.layoutSlots();
+    }
+
+    /**
+     * 席位點擊：空位 → 請求 UI 填補；有樂手 → 請求拖放／靜音。
+     * @param {number} index
+     * @returns {void}
+     */
+    onSlotPointerDown(index) {
+        this.emitEvent("slot-click", index);
+    }
+    /**
+     * 發出事件給應用程式層。
+     * @param {string} name
+     * @param {any} payload
+     * @returns {void}
+     */
+    emitEvent(name, payload) {
+        const handler = this[name + "Handler"];
+        if (typeof handler === "function") {
+            try {
+                handler(payload);
+            } catch {
+                // 忽略
+            }
+        }
+        this.events.emit(name, payload);
+    }
+
+    /**
+     * 切換生態主題（平滑淡入淡出）。
+     * @param {string} themeId
+     * @returns {void}
+     */
+    setTheme(themeId) {
+        const theme = THEMES[themeId] ? themeId : "snow-night";
+        if (theme === this.themeId) return;
+        this.themeId = theme;
+        const key = "theme:" + theme;
+        if (!this.textures.exists(key)) {
+            this.emitEvent("theme-changed", theme);
+            return;
+        }
+        this.bgNext.setTexture(key).setAlpha(0).setDepth(-19);
+        this.tweens.add({ targets: this.bgNext, alpha: 1, duration: 620, ease: "Sine.easeInOut" });
+        this.tweens.add({
+            targets: this.bg,
+            alpha: 0,
+            duration: 620,
+            ease: "Sine.easeInOut",
+            onComplete: () => {
+                this.bg.setTexture(key).setAlpha(1).setDepth(-20);
+                this.bgNext.setAlpha(0).setDepth(-19);
+            }
+        });
+        this.emitEvent("theme-changed", theme);
+    }
+
+    /**
+     * 切換天氣。
+     * @param {string} weatherId
+     * @returns {void}
+     */
+    setWeather(weatherId) {
+        if (!WEATHERS[weatherId]) return;
+        this.startWeather(weatherId);
+        this.emitEvent("weather-changed", weatherId);
+    }
+
+    /**
+     * 切換營地道具。
+     * @param {string} propId
+     * @returns {void}
+     */
+    setProp(propId) {
+        if (!PROPS[propId]) return;
+        this.propId = propId;
+        this.drawProps();
+        this.emitEvent("prop-changed", propId);
+    }
+
+    /**
+     * 同步 6 個席位狀態（建立／移除／更新恐龍）。
+     * @param {any[]} slotsState
+     * @returns {void}
+     */
+    syncSlots(slotsState) {
+        if (!Array.isArray(slotsState)) return;
+        for (let i = 0; i < this.slotViews.length; i++) {
+            const state = slotsState[i] || { dinoId: null, status: "empty", muted: false };
+            const existing = this.puppets[i];
+            const dino = state.dinoId ? getDinoById(state.dinoId) : null;
+
+            if (!dino) {
+                if (existing) {
+                    existing.destroy();
+                    this.puppets[i] = null;
+                }
+                continue;
+            }
+            if (existing && existing.dino.id === dino.id) {
+                existing.setMood(state.status === "queued" ? "queued" : state.status === "active" ? "playing" : "idle");
+                existing.setAlpha(state.muted ? 0.45 : 1);
+                continue;
+            }
+            if (existing) existing.destroy();
+            const positions = this.slotPositions();
+            // 手機版縮放 0.78，避免兩排席位互相遮擋
+            const puppetScale = this.scale.width < MOBILE_BREAKPOINT ? 0.78 : 1;
+            const puppet = new DinoPuppet(this, positions[i].x, positions[i].y, dino, { scale: puppetScale, interactive: true });
+            puppet.setDepth(10 + i);
+            puppet.setMood(state.status === "queued" ? "queued" : state.status === "active" ? "playing" : "idle");
+            puppet.setAlpha(state.muted ? 0.45 : 1);
+            puppet.setData("dinoId", dino.id);
+            puppet.setData("slotIndex", i);
+            if (typeof this.input.setDraggable === "function") {
+                this.input.setDraggable(puppet);
+            }
+            puppet.on("pointerdown", (pointer) => {
+                // 右鍵 → 移除席位；左鍵 → 靜音／獨奏
+                if (pointer && pointer.rightButtonDown && pointer.rightButtonDown()) {
+                    this.emitEvent("slot-clear", i);
+                    return;
+                }
+                this.emitEvent("slot-click", i);
+            });
+            this.puppets[i] = puppet;
+        }
+    }
+
+    /**
+     * 顯示發光恐龍蛋與孵化進度環。
+     * @param {number} progress 0–1
+     * @param {string} dinoId
+     * @returns {void}
+     */
+    spawnEggProgress(progress, dinoId) {
+        const p = Math.min(1, Math.max(0, Number(progress) || 0));
+        this.eggProgress = p;
+        if (!this.eggView) {
+            const gfx = this.add.graphics().setDepth(30);
+            const ring = this.add.graphics().setDepth(31);
+            const glow = this.add.circle(0, 0, 26, 0xfff3b0, 0.22).setDepth(29);
+            this.eggView = { gfx, ring, glow, dinoId: null };
+        }
+        const positions = this.slotPositions();
+        const pos = positions[Math.floor(positions.length / 2)];
+        const x = pos.x;
+        const y = pos.y - 66;
+        this.eggView.dinoId = dinoId || this.eggView.dinoId;
+        this.eggView.glow.setPosition(x, y);
+        this.eggView.gfx.setPosition(x, y);
+        this.eggView.ring.setPosition(x, y);
+        this.eggView.glow.setAlpha(0.18 + p * 0.35);
+        this.eggView.gfx.clear();
+        this.eggView.gfx.lineStyle(3, 0x2d1e15, 1);
+        this.eggView.gfx.fillStyle(0xfff0c2, 1);
+        this.eggView.gfx.fillEllipse(0, 0, 34, 44);
+        this.eggView.gfx.strokeEllipse(0, 0, 34, 44);
+        this.eggView.ring.clear();
+        this.eggView.ring.lineStyle(5, 0x2d1e15, 0.25);
+        this.eggView.ring.strokeEllipse(0, 0, 48, 58);
+        this.eggView.ring.lineStyle(5, 0xffd166, 1);
+        this.eggView.ring.beginPath();
+        this.eggView.ring.arc(0, 0, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p, false);
+        this.eggView.ring.strokePath();
+    }
+
+    /**
+     * 孵化慶祝演出。
+     * @param {any} dinoData
+     * @returns {void}
+     */
+    hatchEggCelebration(dinoData) {
+        if (this.eggView) {
+            this.eggView.gfx.destroy();
+            this.eggView.ring.destroy();
+            this.eggView.glow.destroy();
+            this.eggView = null;
+        }
+        this.burstParticles(0xffd166, 26);
+        const positions = this.slotPositions();
+        const pos = positions[Math.floor(positions.length / 2)];
+        const dino = dinoData || {};
+        const puppet = new DinoPuppet(this, pos.x, pos.y - 10, dino, { scale: 0.4 });
+        puppet.setDepth(40);
+        this.tweens.add({
+            targets: puppet,
+            scale: 1,
+            y: pos.y,
+            duration: 620,
+            ease: "Back.easeOut"
+        });
+        this.tweens.add({
+            targets: puppet,
+            angle: { from: -6, to: 6 },
+            duration: 340,
+            yoyo: true,
+            repeat: 3,
+            ease: "Sine.easeInOut"
+        });
+        this.time.delayedCall(2600, () => {
+            if (puppet.active) puppet.destroy();
+        });
+    }
+
+    /**
+     * 切換底部窄條模式。
+     * @param {boolean} isBarMode
+     * @returns {void}
+     */
+    setBarMode(isBarMode) {
+        this.barMode = isBarMode === true;
+        // 窄條模式：透明天空（僅保留雪地前景、恐龍與發光粒子）
+        this.cameras.main.setBackgroundColor(this.barMode ? "rgba(0,0,0,0)" : "#0c1c3e");
+        if (this.bg) this.bg.setVisible(!this.barMode);
+        if (this.bgNext) this.bgNext.setVisible(!this.barMode);
+        this.ground.setAlpha(this.barMode ? 0.92 : 1);
+        this.handleResize();
+        this.startWeather(this.weatherId);
+    }
+
+    /**
+     * 視窗尺寸變化 → 重算背景、雪地與席位座標。
+     * @returns {void}
+     */
+    handleResize() {
+        // 背景等比 `cover` 縮放（不可用 setDisplaySize 拉扁圖片）
+        this.applyCoverScale(this.bg);
+        this.applyCoverScale(this.bgNext);
+        this.createGround();
+        this.layoutSlots();
+        this.layoutMeteorStar();
+        this.drawProps();
+        for (let i = 0; i < this.puppets.length; i++) {
+            const puppet = this.puppets[i];
+            if (!puppet) continue;
+            const positions = this.slotPositions();
+            this.tweens.add({ targets: puppet, x: positions[i].x, y: positions[i].y, duration: 220, ease: "Sine.easeOut" });
+        }
+    }
+
+    /**
+     * 依貼圖原始寬高等比 `cover` 縮放並置中滿版。
+     *
+     * @param {any} img
+     * @returns {void}
+     */
+    applyCoverScale(img) {
+        if (!img) return;
+        const w = this.scale.width;
+        const h = this.scale.height;
+        const sw = img.width || img.texture ? img.width : 0;
+        const sh = img.height || img.texture ? img.height : 0;
+        if (!sw || !sh) {
+            // 貼圖尚未載入 → 先置中滿版，載入後會再重算
+            img.setPosition(w / 2, h / 2).setDisplaySize(w, h);
+            return;
+        }
+        const scale = Math.max(w / sw, h / sh);
+        img.setPosition(w / 2, h / 2).setScale(scale);
+    }
+
+    /**
+     * 拖曳開始。
+     * @param {any} pointer
+     * @param {any} gameObject
+     * @returns {void}
+     */
+    onDragStart(pointer, gameObject) {
+        if (!gameObject) return;
+        gameObject.setAlpha(0.85);
+        if (typeof gameObject.setDragging === "function") gameObject.setDragging(true);
+    }
+
+    /**
+     * 拖曳結束：落在席位上則進場。
+     * @param {any} pointer
+     * @param {any} gameObject
+     * @returns {void}
+     */
+    onDragEnd(pointer, gameObject) {
+        if (!gameObject) return;
+        gameObject.setAlpha(1);
+        if (typeof gameObject.setDragging === "function") gameObject.setDragging(false);
+        const dinoId = gameObject.getData ? gameObject.getData("dinoId") : null;
+        const fromIndex = gameObject.getData ? gameObject.getData("slotIndex") : -1;
+        if (typeof fromIndex !== "number" || fromIndex < 0) return;
+
+        let index = this.findSlotAt(pointer.worldX, pointer.worldY);
+        if (index < 0) index = this.nearestSlot(pointer.worldX, pointer.worldY);
+
+        if (index >= 0 && index !== fromIndex) {
+            // 拖到另一席位 → 交換
+            this.emitEvent("slot-swap", { from: fromIndex, to: index, dinoId });
+            return;
+        }
+        if (index < 0) {
+            // 拖到舞台外遠處 → 清除席位
+            this.emitEvent("slot-clear", fromIndex);
+        }
+    }
+
+    /**
+     * 拖曳中（高亮目標席位）。
+     * @param {any} pointer
+     * @param {any} gameObject
+     * @returns {void}
+     */
+    onDrag(pointer, gameObject) {
+        if (!gameObject) return;
+        const index = this.findSlotAt(pointer.worldX, pointer.worldY);
+        for (let i = 0; i < this.slotViews.length; i++) {
+            this.slotViews[i].hovered = i === index;
+        }
+        this.layoutSlots();
+    }
+
+    /**
+     * 找出指定世界座標下的席位索引。
+     * @param {number} x
+     * @param {number} y
+     * @returns {number}
+     */
+    findSlotAt(x, y) {
+        const positions = this.slotPositions();
+        for (let i = 0; i < positions.length; i++) {
+            const dx = x - positions[i].x;
+            const dy = y - (positions[i].y + 8);
+            if (Math.abs(dx) <= SLOT_HIT / 2 && Math.abs(dy) <= SLOT_HIT / 2) return i;
+        }
+        return -1;
+    }
+
+    /**
+     * 節拍同步：所有演奏中的恐龍彈跳。
+     * @param {any} info
+     * @returns {void}
+     */
+    onBeat(info) {
+        for (const puppet of this.puppets) {
+            if (puppet) puppet.onBeat(info.step);
+        }
+    }
+
+    /**
+     * 音符視覺：噴出聲部色星光。
+     * @param {any} info
+     * @returns {void}
+     */
+    onNote(info) {
+        const puppet = this.puppets[info.slotIndex];
+        if (!puppet) return;
+        const color = ROLE_COLORS[info.role] || ROLE_COLORS.melody;
+        puppet.playNoteAnim(color);
+    }
+
+    /**
+     * 清理。
+     * @returns {void}
+     */
+    shutdown() {
+        this.scale.off("resize", this.handleResize, this);
+        for (const puppet of this.puppets) {
+            if (puppet) puppet.destroy();
+        }
+        this.puppets.length = 0;
+        void t;
+    }
+}

@@ -280,16 +280,18 @@ export default class HudOverlay {
      * @returns {any}
      */
     createIconButton(x, y, size, kind, onClick) {
+        // Container 子元件必須使用相對座標 (0, 0)，否則會被容器位置雙倍平移而掉出螢幕
         /** @type {any} */
-        const bg = this.scene.add.circle(x, y, size / 2, COLOR.NIGHT, 0.55);
+        const bg = this.scene.add.circle(0, 0, size / 2, COLOR.NIGHT, 0.62);
         bg.setStrokeStyle(2, 0xffffff, 0.28);
         bg.setScrollFactor(0);
 
         /** @type {any} */
         const iconGfx = this.scene.add.graphics();
         iconGfx.setScrollFactor(0);
-        iconGfx.setPosition(x, y);
+        iconGfx.setPosition(0, 0);
 
+        // 觸控熱區維持在螢幕座標 (x, y)（獨立於 container）
         /** @type {any} */
         const hit = this.scene.add.zone(x, y, size, size);
         hit.setScrollFactor(0);

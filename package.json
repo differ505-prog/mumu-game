@@ -1,5 +1,5 @@
 {
-  "name": "mumu-game",
+  "name": "mumu-band",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,7 +10,13 @@
     "check:content": "node tools/check-content.mjs",
     "check:assets": "node tools/check-assets.mjs",
     "test:play": "node --experimental-vm-modules tools/verify-playable.mjs",
-    "sweep": "node tools/sweep-logs.mjs"
+    "sweep": "node tools/sweep-logs.mjs",
+    "gen:locales": "node tools/gen-band-locales.mjs",
+    "test:band": "node tools/test-band-audio.mjs && node tools/test-band-ui.mjs && node tools/verify-band-release.mjs",
+    "desktop": "electron electron/main.cjs",
+    "pack:mac": "electron-builder --mac",
+    "pack:win": "electron-builder --win",
+    "pack:linux": "electron-builder --linux"
   },
   "devDependencies": {
     "@eslint/js": "^9.13.0",
@@ -20,5 +26,9 @@
     "jsdom": "^26.1.0",
     "sharp": "^0.33.5",
     "typescript": "^5.6.0"
+  },
+  "optionalDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
   }
 }

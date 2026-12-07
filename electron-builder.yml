@@ -1,0 +1,82 @@
+# 木木的桌角恐龍合奏團 — 跨平台打包設定（electron-builder）
+appId: com.mumugame.starsongband
+productName: Mumu's Star-Song Band
+copyright: Copyright © 2026 XD Studio
+
+directories:
+  output: release
+  buildResources: build
+
+# 只打包正式版所需資源：排除舊版遺留與開發工具
+files:
+  - index.html
+  - manifest.json
+  - icon-192.png
+  - icon-512.png
+  - icon-1024.png
+  - service-worker.js
+  - src/band/**/*
+  - src/styles/**/*
+  - src/vendor/**/*
+  - assets/**/*
+  - electron/**/*
+  - '!docs/**/*'
+  - '!tools/**/*'
+  - '!src/js/**/*'
+  - '!src/game/**/*'
+  - '!**/*.map'
+  - '!release/**/*'
+
+extraMetadata:
+  main: electron/main.cjs
+
+asar: true
+compression: normal
+npmRebuild: false
+buildDependenciesFromSource: false
+
+mac:
+  category: public.app-category.music
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+  icon: icon-1024.png
+  darkModeSupport: true
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: zip
+      arch:
+        - x64
+  icon: icon-1024.png
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Mumu's Star-Song Band
+
+linux:
+  category: AudioVideo
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: zip
+      arch:
+        - x64
+  icon: icon-1024.png
