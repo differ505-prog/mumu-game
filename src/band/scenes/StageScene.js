@@ -469,15 +469,17 @@ export default class StageScene extends Phaser.Scene {
         const gy = this.groundY();
 
         // 手機版（w < 640）：6 席改為錯落兩排（前排 3 席、後排 3 席），安全縮進左右邊界
+        // 前排將聚光燈位（Slot 2）置於中央 col=1，確保獨奏主角永遠居中不被裁切
         if (w < MOBILE_BREAKPOINT) {
             const perRow = 3;
-            const gap = Math.min(116, Math.max(MOBILE_GAP, Math.floor((w - 116) / (perRow - 1))));
+            const gap = Math.min(112, Math.max(MOBILE_GAP, Math.floor((w - 116) / (perRow - 1))));
             const startX = w / 2 - (gap * (perRow - 1)) / 2;
+            const colOrder = [0, 2, 1, 0, 1, 2];
             /** @type {Array<{x: number, y: number}>} */
             const mobile = [];
             for (let i = 0; i < STAGE_SLOTS; i++) {
                 const row = Math.floor(i / perRow);
-                const col = i % perRow;
+                const col = colOrder[i] ?? (i % perRow);
                 const x = startX + col * gap;
                 // 前排較低、後排較高，形成錯落階梯
                 const y = gy - 18 - row * 102;
@@ -1039,11 +1041,17 @@ export default class StageScene extends Phaser.Scene {
         this.layoutMeteorStar();
         this.layoutBubbleView();
         this.drawProps();
+        const positions = this.slotPositions();
+        const isMobile = this.scale.width < MOBILE_BREAKPOINT;
+        const puppetScale = isMobile ? 0.78 : 1.22;
         for (let i = 0; i < this.puppets.length; i++) {
             const puppet = this.puppets[i];
-            if (!puppet) continue;
-            const positions = this.slotPositions();
-            this.tweens.add({ targets: puppet, x: positions[i].x, y: positions[i].y, duration: 220, ease: "Sine.easeOut" });
+            if (!puppet || !positions[i]) continue;
+            // 直接對齊座標與縮放，避免被節拍 tween 中斷導致停在半路被邊界裁切
+            puppet.setPosition(positions[i].x, positions[i].y);
+            puppet.baseScale = puppetScale;
+            const targetScale = puppet.spotlight ? puppetScale * (isMobile ? 1.18 : 1.32) : puppetScale;
+            puppet.setScale(targetScale);
         }
     }
 
