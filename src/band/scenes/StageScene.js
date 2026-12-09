@@ -158,9 +158,16 @@ export default class StageScene extends Phaser.Scene {
      */
     layoutBubbleView() {
         if (!this.bubbleView) return;
+        const w = this.scale.width;
         const gy = this.groundY();
-        const x = Math.max(90, Math.min(this.scale.width * 0.16, 220));
-        this.bubbleView.setPosition(x, gy - 30);
+        if (w < MOBILE_BREAKPOINT) {
+            this.bubbleView.setScale(0.86);
+            this.bubbleView.setPosition(w / 2, Math.max(210, gy - 245));
+        } else {
+            this.bubbleView.setScale(1);
+            const x = Math.max(96, Math.min(w * 0.19, 240));
+            this.bubbleView.setPosition(x, gy - 110);
+        }
         this.bubbleView.setDepth(28);
     }
 
@@ -473,7 +480,7 @@ export default class StageScene extends Phaser.Scene {
                 const col = i % perRow;
                 const x = startX + col * gap;
                 // 前排較低、後排較高，形成錯落階梯
-                const y = gy - 18 - row * 86;
+                const y = gy - 18 - row * 102;
                 mobile.push({ x, y });
             }
             return mobile;

@@ -67,6 +67,7 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
         this.targetId = null;
         this.progress = 0;
         this.lastDrawn = -1;
+        this.lastBubbleKey = "";
         this.conditions = [];
         this.hatching = false;
         /** @type {(() => void)|null} */
@@ -115,6 +116,7 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
             this.setVisible(false);
             return;
         }
+        const prevTarget = this.targetId;
         this.targetId = targetInfo.dinoId;
         this.progress = Math.min(1, Number(targetInfo.progress) || 0);
 
@@ -132,14 +134,16 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
         }
         this.conditions = conditions.slice(0, 3);
 
-        // 節流重繪：進度變化 >= 1% 才重建矢量
-        if (Math.abs(this.progress - this.lastDrawn) < 0.01) {
+        // 條件變化才重繪泡泡；進度變化 >= 1% 或切換目標才重繪外環（零空轉）
+        const bubbleKey = this.targetId + "|" + this.conditions.map((c) => c.icon + (c.done ? "1" : "0")).join(",");
+        if (bubbleKey !== this.lastBubbleKey) {
+            this.lastBubbleKey = bubbleKey;
             this.drawBubbles();
-            return;
         }
-        this.lastDrawn = this.progress;
-        this.drawBubbles();
-        this.drawRing();
+        if (prevTarget !== this.targetId || Math.abs(this.progress - this.lastDrawn) >= 0.01) {
+            this.lastDrawn = this.progress;
+            this.drawRing();
+        }
     }
 
     /**

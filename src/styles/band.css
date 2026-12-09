@@ -1043,6 +1043,8 @@ body.bar-mode .band-dock__list::-webkit-scrollbar {
 
 .sticker-card {
     min-height: 128px;
+    min-width: 0;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1053,6 +1055,7 @@ body.bar-mode .band-dock__list::-webkit-scrollbar {
     border: 3px solid rgba(45, 30, 21, 0.2);
     background: #ffffff;
     cursor: pointer;
+    box-sizing: border-box;
 }
 
 .sticker-card--locked {
@@ -1080,6 +1083,7 @@ body.bar-mode .band-dock__list::-webkit-scrollbar {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
+    width: 100%;
     max-width: 100%;
     gap: 4px;
 }

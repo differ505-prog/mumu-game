@@ -284,7 +284,8 @@ const locales = loadLocales();
         const missing = entries.filter((rel) => !existsSync(join(root, rel.replace(/^\.\//, ""))));
         check(missing.length === 0, "紅線7b：PRECACHE 全部檔案存在（0 缺檔）", `缺 ${missing.length}：${missing.slice(0, 5).join(", ")}`);
     }
-    check(/CACHE_NAME\s*=\s*"mumu-toybox-v1"/.test(swText), "紅線7c：service-worker 快取版本 mumu-toybox-v1");
+    check(/CACHE_NAME\s*=\s*"mumu-toybox-v\d+"/.test(swText), "紅線7c：service-worker 快取版本 mumu-toybox-v*");
+    check(/cache:\s*"no-cache"/.test(swText), "紅線7d：service-worker 樣式腳本啟用 no-cache ETag 驗證");
 }
 
 // ── 紅線 8：學齡前玩具系統（變裝帽、擬聲庫、零 blur） ──

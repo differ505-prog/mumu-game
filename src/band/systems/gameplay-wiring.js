@@ -220,7 +220,8 @@ export function createGameplayWiring(app) {
             }
             lure.tick(dt, world);
             if (typeof stage.updateBubble === "function") {
-                stage.updateBubble(lure.getActiveTarget(), world);
+                const target = lure.getActiveTarget() || (typeof lure.getSuggestedTarget === "function" ? lure.getSuggestedTarget(world) : null);
+                stage.updateBubble(target, world);
             }
         });
         void lastFrame;

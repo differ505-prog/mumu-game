@@ -175,6 +175,36 @@ export function createRecipeLure(options) {
             return { dinoId: dino.id, progress: Math.min(1, progress / required), required, seconds: progress };
         },
         /**
+         * 無完全命中目標時，推薦最接近當前世界狀態的未解鎖恐龍（供學齡前看圖孵蛋泡泡顯示）。
+         * @param {any} worldState
+         * @returns {{ dinoId: string, progress: number, required: number, seconds: number }|null}
+         */
+        getSuggestedTarget: (worldState) => {
+            const unlocked = unlockedSet();
+            const state = worldState || {};
+            const activeRoles = Array.isArray(state.activeRoles) ? state.activeRoles : [];
+            let best = null;
+            let bestScore = -1;
+            for (const d of DINOS) {
+                if (unlocked.has(d.id) || !d.recipe) continue;
+                const r = d.recipe;
+                let score = 0;
+                if (r.theme && r.theme === state.theme) score += 3;
+                if (r.weather && r.weather === state.weather) score += 2;
+                if (r.prop && r.prop === state.prop) score += 2;
+                const roles = Array.isArray(r.requiredRoles) ? r.requiredRoles : [];
+                for (const role of roles) {
+                    if (activeRoles.includes(role)) score += 1;
+                }
+                if (score > bestScore || (score === bestScore && best && (r.lureSeconds || 60) < (best.recipe.lureSeconds || 60))) {
+                    bestScore = score;
+                    best = d;
+                }
+            }
+            if (!best) return null;
+            return { dinoId: best.id, progress: 0, required: best.recipe.lureSeconds || 60, seconds: 0 };
+        },
+        /**
          * 取得所有符合條件的未解鎖恐龍。
          * @param {any} worldState
          * @returns {any[]}

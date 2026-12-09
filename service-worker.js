@@ -8,7 +8,7 @@
  *   其餘資源 cache-first 並背景更新
  */
 
-const CACHE_NAME = "mumu-toybox-v1";
+const CACHE_NAME = "mumu-toybox-v2";
 
 /** 預快取清單（Step 129：與磁碟實際檔案完全一致）。 */
 const PRECACHE = [
@@ -129,11 +129,11 @@ self.addEventListener("fetch", (event) => {
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
 
-    // 導覽請求：network-first，失敗回退 index.html
+    // 導覽請求：network-first（強制 ETag 驗證，避免 GitHub Pages 10 分鐘 HTTP 快取滯留），失敗回退 index.html
     if (req.mode === "navigate") {
         event.respondWith((async () => {
             try {
-                const fresh = await fetch(req);
+                const fresh = await fetch(new Request(req, { cache: "no-cache" }));
                 const cache = await caches.open(CACHE_NAME);
                 cache.put("./index.html", fresh.clone());
                 return fresh;
@@ -148,15 +148,15 @@ self.addEventListener("fetch", (event) => {
     }
 
     /**
-     * Z5：樣式／腳本採 network-first —— 回訪用戶首次開啟時
-     * 直接吃到**最新版** CSS／JS（避免舊版樣式快取造成的版面錯亂）；
+     * Z5：樣式／腳本採 network-first + no-cache 驗證 —— 回訪用戶首次開啟時
+     * 直接吃到**最新版** CSS／JS（避免舊版 HTTP／SW 快取造成的版面錯亂）；
      * 離線時回退到快取內容，功能不中斷。
      */
     if (/\.(?:css|js)$/i.test(url.pathname)) {
         event.respondWith((async () => {
             const cache = await caches.open(CACHE_NAME);
             try {
-                const fresh = await fetch(req);
+                const fresh = await fetch(new Request(req, { cache: "no-cache" }));
                 if (fresh && fresh.ok) {
                     cache.put(req, fresh.clone());
                 }
