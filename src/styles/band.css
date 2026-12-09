@@ -1037,7 +1037,7 @@ body.bar-mode .band-dock__list::-webkit-scrollbar {
 
 .sticker-book__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
     gap: var(--band-s-3);
 }
 
@@ -1078,19 +1078,29 @@ body.bar-mode .band-dock__list::-webkit-scrollbar {
 
 .sticker-card__badges {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
     gap: 4px;
 }
 
 .sticker-badge {
-    width: 26px;
-    height: 26px;
+    width: 24px;
+    height: 24px;
+    padding: 2px;
     border-radius: var(--band-r-full);
     border: 2px solid var(--band-ink);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 12px;
     background: #fff9ed;
+    box-sizing: border-box;
+}
+
+.sticker-badge > svg {
+    width: 100%;
+    height: 100%;
+    display: block;
 }
 
 .sticker-card__send {
@@ -1122,24 +1132,38 @@ body.bar-mode .band-dock__list::-webkit-scrollbar {
 /* ---------- 學齡前 RWD ---------- */
 @media (max-width: 640px) {
     .toy-dock {
-        height: 106px;
-        max-height: 106px;
-        gap: var(--band-s-2);
-        padding: 8px var(--band-s-2);
+        height: auto;
+        max-height: 136px;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
     }
     .toy-dock__side {
         gap: 6px;
+        order: 1;
+    }
+    .toy-dock__rail {
+        order: 2;
+        flex: 0 0 100%;
+        width: 100%;
+        padding: 4px 2px;
+        gap: 8px;
     }
     .toy-ball {
-        width: 60px;
-        height: 60px;
-        padding: 8px;
+        width: 50px;
+        height: 50px;
+        padding: 6px;
+    }
+    .toy-dock__rail .toy-ball {
+        width: 56px;
+        height: 56px;
     }
     .sticker-book__card {
         padding: var(--band-s-4);
     }
     .sticker-book__grid {
-        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
     }
 }
 

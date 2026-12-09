@@ -143,6 +143,11 @@ export function createGameplayWiring(app) {
         app.mixer.onBeatVisual((info) => {
             if (stage && typeof stage.onBeat === "function") stage.onBeat(info);
         });
+        if (typeof app.mixer.onBar === "function") {
+            app.mixer.onBar(() => {
+                if (typeof app.syncSlots === "function") app.syncSlots();
+            });
+        }
         app.mixer.onNoteVisual((info) => {
             if (stage && typeof stage.onNote === "function") stage.onNote(info);
             if (info && app.tracker) app.tracker.add("notesPlayed", 1);

@@ -264,10 +264,18 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
             g.fillCircle(0, -38, 18);
             g.strokeCircle(0, -38, 18);
         } else if (type === "cloud") {
-            g.fillCircle(-14, -34, 14);
-            g.fillCircle(6, -38, 18);
-            g.fillCircle(18, -30, 11);
-            g.strokeCircle(2, -36, 17);
+            g.fillStyle(p.secondary, 0.35);
+            g.fillCircle(-14, -34, 15);
+            g.fillCircle(6, -38, 19);
+            g.fillCircle(18, -30, 12);
+            g.fillStyle(p.primary, 1);
+            g.fillCircle(-14, -34, 13);
+            g.fillCircle(6, -38, 17);
+            g.fillCircle(18, -30, 10);
+            g.lineStyle(3.2, INK_COLOR, 1);
+            g.strokeCircle(-14, -34, 13);
+            g.strokeCircle(6, -38, 17);
+            g.strokeCircle(18, -30, 10);
         } else {
             g.fillRoundedRect(-20, -52, 40, 38, 18);
             g.strokeRoundedRect(-20, -52, 40, 38, 18);
@@ -462,19 +470,18 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         if (!this.active) return;
 
         if (mood === "queued") {
-            this.ringGfx.setAlpha(1);
+            this.scene.tweens.killTweensOf(this.ringGfx);
+            this.ringGfx.setAngle(0);
+            this.ringGfx.setScale(1, 1);
+            this.ringGfx.setAlpha(0.95);
             this.glowGfx.setAlpha(0.35);
+            // 水平光環柔和呼吸（絕不旋轉傾斜）
             this.scene.tweens.add({
                 targets: this.ringGfx,
-                angle: 360,
-                duration: 1600,
-                repeat: -1,
-                ease: "Linear"
-            });
-            this.scene.tweens.add({
-                targets: this.ringGfx,
-                alpha: { from: 1, to: 0.35 },
-                duration: 700,
+                scaleX: { from: 0.94, to: 1.12 },
+                scaleY: { from: 0.94, to: 1.12 },
+                alpha: { from: 0.95, to: 0.35 },
+                duration: 680,
                 yoyo: true,
                 repeat: -1,
                 ease: "Sine.easeInOut"
@@ -483,6 +490,7 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
             this.scene.tweens.killTweensOf(this.ringGfx);
             this.ringGfx.setAlpha(0);
             this.ringGfx.setAngle(0);
+            this.ringGfx.setScale(1, 1);
             this.glowGfx.setAlpha(mood === "playing" ? 0.5 : 0);
         }
 

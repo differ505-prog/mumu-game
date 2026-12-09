@@ -25,8 +25,8 @@ const SPOTLIGHT_HIT = 88;
 /** 手機斷點：寬度低於此值時席位改為錯落兩排。 */
 const MOBILE_BREAKPOINT = 640;
 
-/** 手機版席位水平間距（px，必須 >= 96 以免重疊）。 */
-const MOBILE_GAP = 96;
+/** 手機版席位最小水平間距（px）。 */
+const MOBILE_GAP = 84;
 
 /**
  * 產生正多邊形星形頂點座標（供流星召喚星使用）。
@@ -427,8 +427,9 @@ export default class StageScene extends Phaser.Scene {
     groundY() {
         const h = this.scale.height;
         if (this.barMode) return h - 56;
-        // 80% 開放大舞台：底部只留單排 <= 116px 圓球托盤
-        return Math.max(240, h - Math.max(150, Math.round(h * 0.22)));
+        // 80% 開放大舞台：留出底部托盤與樂器底部完整間距，零重疊
+        const dockClear = this.scale.width < MOBILE_BREAKPOINT ? 176 : 178;
+        return Math.max(240, h - Math.max(dockClear, Math.round(h * 0.25)));
     }
 
     /**
@@ -460,10 +461,10 @@ export default class StageScene extends Phaser.Scene {
         const h = this.scale.height;
         const gy = this.groundY();
 
-        // 手機版（w < 640）：6 席改為錯落兩排（前排 3 席、後排 3 席），水平間距 >= 96px
+        // 手機版（w < 640）：6 席改為錯落兩排（前排 3 席、後排 3 席），安全縮進左右邊界
         if (w < MOBILE_BREAKPOINT) {
             const perRow = 3;
-            const gap = Math.max(MOBILE_GAP, (w - 40) / (perRow - 1 + 0.0001));
+            const gap = Math.min(116, Math.max(MOBILE_GAP, Math.floor((w - 116) / (perRow - 1))));
             const startX = w / 2 - (gap * (perRow - 1)) / 2;
             /** @type {Array<{x: number, y: number}>} */
             const mobile = [];
@@ -472,7 +473,7 @@ export default class StageScene extends Phaser.Scene {
                 const col = i % perRow;
                 const x = startX + col * gap;
                 // 前排較低、後排較高，形成錯落階梯
-                const y = gy - 26 - row * 74;
+                const y = gy - 18 - row * 86;
                 mobile.push({ x, y });
             }
             return mobile;
@@ -562,10 +563,10 @@ export default class StageScene extends Phaser.Scene {
         const gy = this.groundY();
         const w = this.scale.width;
         const positions = {
-            campfire: { x: w * 0.12, y: gy - 16 },
-            "star-tree": { x: w * 0.88, y: gy - 20 },
-            "dino-egg": { x: w * 0.5, y: gy - 58 },
-            lantern: { x: w * 0.24, y: gy - 44 }
+            campfire: { x: w * 0.09, y: gy - 14 },
+            "star-tree": { x: w * 0.91, y: gy - 18 },
+            "dino-egg": { x: w * 0.91, y: gy - 22 },
+            lantern: { x: w * 0.09, y: gy - 24 }
         };
         for (const id of Object.keys(this.propViews)) {
             const view = this.propViews[id];
@@ -574,8 +575,12 @@ export default class StageScene extends Phaser.Scene {
             view.zone.setPosition(p.x, p.y);
             view.gfx.clear();
             const active = this.propId === id;
-            view.gfx.setAlpha(active ? 1 : 0.45);
-            this.drawPropShape(view.gfx, view.kind);
+            view.gfx.setVisible(active);
+            view.zone.setVisible(active);
+            if (active) {
+                view.gfx.setAlpha(1);
+                this.drawPropShape(view.gfx, view.kind);
+            }
         }
     }
 
@@ -919,8 +924,8 @@ export default class StageScene extends Phaser.Scene {
             }
             if (existing) existing.destroy();
             const positions = this.slotPositions();
-            // 80% 大舞台：恐龍放大 1.25（手機 0.95）
-            const puppetScale = this.scale.width < MOBILE_BREAKPOINT ? 0.95 : 1.25;
+            // 80% 大舞台：恐龍放大 1.22（手機 0.80 避免左右溢位）
+            const puppetScale = this.scale.width < MOBILE_BREAKPOINT ? 0.8 : 1.22;
             const puppet = new DinoPuppet(this, positions[i].x, positions[i].y, dino, { scale: puppetScale, interactive: true });
             puppet.setDepth(10 + i);
             puppet.setMood(state.status === "queued" ? "queued" : state.status === "active" ? "playing" : "idle");
@@ -952,45 +957,12 @@ export default class StageScene extends Phaser.Scene {
     /**
      * 顯示發光恐龍蛋與孵化進度環。
      * @param {number} progress 0–1
-     * @param {string} dinoId
+     * @param {string} _dinoId
      * @returns {void}
      */
-    spawnEggProgress(progress, dinoId) {
-        const p = Math.min(1, Math.max(0, Number(progress) || 0));
-        this.eggProgress = p;
-        const needCreate = !this.eggView;
-        if (needCreate) {
-            const gfx = this.add.graphics().setDepth(30);
-            const ring = this.add.graphics().setDepth(31);
-            const glow = this.add.circle(0, 0, 26, 0xfff3b0, 0.22).setDepth(29);
-            this.eggView = { gfx, ring, glow, dinoId: null, lastDrawn: -1 };
-        }
-        // 節流重繪：每變化 >= 1% 才重建矢量路徑，避免 60fps 過度重繪
-        if (!needCreate && this.eggView.dinoId === dinoId && Math.abs(p - (this.eggView.lastDrawn || 0)) < 0.01) {
-            return;
-        }
-        this.eggView.lastDrawn = p;
-        const positions = this.slotPositions();
-        const pos = positions[Math.floor(positions.length / 2)];
-        const x = pos.x;
-        const y = pos.y - 66;
-        this.eggView.dinoId = dinoId || this.eggView.dinoId;
-        this.eggView.glow.setPosition(x, y);
-        this.eggView.gfx.setPosition(x, y);
-        this.eggView.ring.setPosition(x, y);
-        this.eggView.glow.setAlpha(0.18 + p * 0.35);
-        this.eggView.gfx.clear();
-        this.eggView.gfx.lineStyle(3, 0x2d1e15, 1);
-        this.eggView.gfx.fillStyle(0xfff0c2, 1);
-        this.eggView.gfx.fillEllipse(0, 0, 34, 44);
-        this.eggView.gfx.strokeEllipse(0, 0, 34, 44);
-        this.eggView.ring.clear();
-        this.eggView.ring.lineStyle(5, 0x2d1e15, 0.25);
-        this.eggView.ring.strokeEllipse(0, 0, 48, 58);
-        this.eggView.ring.lineStyle(5, 0xffd166, 1);
-        this.eggView.ring.beginPath();
-        this.eggView.ring.arc(0, 0, 24, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p, false);
-        this.eggView.ring.strokePath();
+    spawnEggProgress(progress, _dinoId) {
+        // 進度已完全由左側 EggBubbleView 呈現，移除重複繪製於恐龍頭頂的舊 eggView
+        this.eggProgress = Math.min(1, Math.max(0, Number(progress) || 0));
     }
 
     /**
