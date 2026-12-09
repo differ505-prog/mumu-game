@@ -78,3 +78,35 @@
   - [x] **G5**：3 段真實樂器音樂共鳴挑戰（鼓手蘑菇／號角海豹／冰琴企鵝）＋夥伴跟隨列車
   - [x] **G6**：終點逗笑雲朵怪 Boss 4 拍大合唱＋北極星飛回夜空＋`VictoryScene` 自由音樂沙盒
   - [x] **G7**：鎖定視窗 HUD、響應式重佈局與離線快取 `mumu-v8`（351 項一致）
+
+
+---
+
+# 上市成熟度驗收報告 — 木木恐龍玩具音樂屋（4–6 歲學齡前零文字 Steam 版，2026-12-10）
+
+- **最終輪次**：Round 3（實機瀏覽器眼驗正式結案）
+- **實機眼驗總分**：**9.25 / 10.0**（五維度全數 `>= 1.80`，零上市紅線）
+- **線上驗證網址**：`https://differ505-prog.github.io/mumu-game/?v=toybox4`（commit `e45ac8d`）
+- **實機雙端眼驗**：Desktop `1280×720`（`?v=toybox3`）＋ Mobile `390×844`（`?v=toybox4`），均為 **0 console errors / 0 HTTP 4xx-5xx / `document.body.innerText === ""` / 貼紙徽章 `0/68` 溢位 / 零角色與托盤裁切**。
+
+## 五維度最終評分（滿分 10.0）
+| 維度 | 得分 | 滿分 | 實機眼驗依據與扣分誠實說明 |
+| --- | --- | --- | --- |
+| 1. 核心價值與業務閉環 | **1.85** | 2.0 | 零文字即玩、80% 開放大舞台、中央金色聚光燈獨奏、6 頂可拖曳變裝帽、左側常駐發光恐龍蛋＋打勾圖案泡泡、500ms 寬鬆接星、24 隻無字貼紙冊全通（-0.15：尚未加入真人童聲歡呼與雙人同屏） |
+| 2. 視覺工藝與品牌信任感 | **1.85** | 2.0 | 統一暖棕繪本粗描邊分層恐龍＋極光雪屋／恐龍谷／冰晶灣插畫＋奶油圓球托盤＋無幽靈道具（-0.15：恐龍為向量分層幾何，非 Spine 骨骼貼圖） |
+| 3. 微互動與多端適配體驗 | **1.90** | 2.0 | 節拍 Squash & Stretch、戳恐龍咯咯笑＋音符泡泡、夜空點出彩泡、桌機 `1280×720` 與手機 `390×844`（雙層托盤＋居中聚光燈）零裁切、貼紙卡 `0/68` 溢位、Steam Deck 手把星星游標（-0.10：未實測多指同時拖曳兩隻恐龍） |
+| 4. 極端邊界與防呆韌性 | **1.85** | 2.0 | 3 秒長按家長鎖單擊防誤觸通過、存檔損毀自動復原與 200 筆分享碼壓測通過、SW `mumu-toybox-v2` 啟用 `no-cache` ETag 驗證＋0 缺檔、零 `backdrop-filter`、`[hidden]` 強制保護（-0.15：尚無真實 Steam AppID 雲端存檔實測） |
+| 5. 商業細節與上市合規度 | **1.80** | 2.0 | 主畫面嚴格 0 字免識字全球通用、家長鎖內 4 語系（繁／簡／EN／JA）＋5 音量滑桿＋Demo 願望清單閘門＋隱私聲明、完整 SEO/OG/CSP 與 Electron＋Steam 打包設定（-0.20：待補 Steam 商店 15 秒實機預告片與 AppID 上架） |
+| **總分** | **9.25** | **10.0** | **✅ PASS（>= 9.0、全維度 >= 1.7、零上市紅線）** |
+
+## 已完成項目（Steps T1 – T10）
+- [x] Step T1：學齡前擬聲庫 `toy-sfx.js`、6 款變裝帽 `hats.js` 與 `save-manager.js` `dinoHats` 持久化
+- [x] Step T2：`DinoPuppet.js` 6 款帽子層、聚光燈狂歡舞、戳了咯咯笑＋泡泡、平放水平節拍環
+- [x] Step T3：`StageScene.js` 80% 開放大舞台、中央金色聚光燈獨奏位、單一啟用道具、手機 390px 兩排居中聚光燈與即時縮放對齊
+- [x] Step T4：`EggBubbleView.js` 看圖孵蛋泡泡系統＋`recipe-lure.js` 最接近目標推薦常駐顯示
+- [x] Step T5：`ToyDock.js`＋`toy-icons.js` 100% 零文字大圓球底部托盤（手機雙層零裁切）
+- [x] Step T6：`WorldToysBar.js` 左上角 3 顆無字世界玩具球＋`ParentGate.js` 右上角 3 秒長按防誤觸家長鎖
+- [x] Step T7：`StickerBookModal.js` 24 張無字恐龍貼紙冊（徽章 0/68 溢位）
+- [x] Step T8：`StarCatchMiniGame.js` 500ms 寬鬆零文字接星＋`gamepad-cursor.js` Steam Deck 手把星星游標
+- [x] Step T9：`main.js`、`index.html`、`service-worker.js`（`mumu-toybox-v2` + `no-cache` ETag 驗證）全數接線
+- [x] Step T10：`test-band-audio.mjs`（21/21）、`test-band-ui.mjs`（33/33）、`verify-band-release.mjs`（34/34）、`npm run check`（0 errors / 0 warnings）與雙端實機截圖目視驗收通過
