@@ -98,7 +98,6 @@ recipe.boost	撒下星粉加速（花費 {cost} 星塵）	撒下星粉加速（�
 recipe.hatched	{name} 加入合奏團了！	{name} 加入合奏团了！	{name} joined the band!	{name} がバンドに加わりました！
 recipe.noStardust	星塵不夠，先陪奏一會兒吧	星尘不够，先陪奏一会儿吧	Not enough stardust yet — play a little longer	スターダストが足りません。少し演奏しませんか
 starCatch.title	流星抓拍	流星抓拍	Star Catch	流星キャッチ
-starCatch.hint	流星對齊節拍落下，按空白處或空白鍵抓星！	流星对齐节拍落下，按空白处或空白键抓星！	Meteors fall on the beat — press Space or tap!	流星が拍に合わせて降ります。スペースまたはタップ！
 starCatch.perfect	完美！+{amount} 星塵	完美！+{amount} 星尘	Perfect! +{amount} stardust	パーフェクト！スターダスト +{amount}
 starCatch.good	不錯！+{amount} 星塵	不错！+{amount} 星尘	Good! +{amount} stardust	いいね！スターダスト +{amount}
 starCatch.miss	沒抓到也沒關係，下次再來	没抓到也没关系，下次再来	Missed — no worries, next one!	見逃しても大丈夫。次は总能抓！
@@ -236,3 +235,29 @@ pomo.boostBtn	撒星粉加速（-60 星塵）	撒星粉加速（-60 星尘）	Sp
 pomo.boostDone	已為恐龍蛋加速 30 秒！	已为恐龙蛋加速 30 秒！	Egg hatching boosted by 30s!	たまごのふかを30秒加速！
 pomo.boostFail	星塵不足（需 60 星塵）	星尘不足（需 60 星尘）	Need 60 stardust	スターダストが60必要です
 starCatch.hint	流星進圈時按 Space 或點擊畫面抓星！	流星进圈时按 Space 或点击画面抓星！	Press Space or tap when stars hit the ring!	星がリングに入ったらSpaceかタップ！
+hat.crown	皇冠	皇冠	Crown	王冠
+hat.party	派對帽	派对帽	Party Hat	パーティ帽
+hat.starBand	星星髮箍	星星发箍	Star Headband	星のヘアバンド
+hat.sunglasses	酷墨鏡	酷墨镜	Cool Sunglasses	クールなサングラス
+hat.santa	聖誕帽	圣诞帽	Santa Hat	サンタ帽
+hat.flower	小花朵	小花朵	Little Flower	小さなお花
+toy.play	播放音樂	播放音乐	Play music	音楽を再生
+toy.pause	暫停音樂	暂停音乐	Pause music	音楽を一時停止
+toy.shuffle	隨機合奏	随机合奏	Surprise band	シャッフル演奏
+toy.switchToHats	切換到帽子	切换到帽子	Switch to hats	帽子に切り替え
+toy.switchToDinos	切換到恐龍	切换到恐龙	Switch to dinos	恐竜に切り替え
+toy.stickers	貼紙收集冊	贴纸收集册	Sticker book	シール帳
+toy.meteor	召喚流星雨	召唤流星雨	Meteor shower	流星を呼ぶ
+toy.removeHat	摘掉帽子	摘掉帽子	Remove hat	帽子を取る
+toy.world	切換世界	切换世界	Switch world	ワールド切替
+toy.weather	切換天氣	切换天气	Switch weather	天気切替
+toy.prop	切換營地道具	切换营地道具	Switch camp prop	キャンプ道具切替
+toy.parentLock	家長專區（長按三秒）	家长专区（长按三秒）	Parent area (hold 3s)	保護者エリア（3秒長押し）
+parent.title	家長專區	家长专区	Parent Area	保護者エリア
+parent.close	關閉家長專區	关闭家长专区	Close parent area	保護者エリアを閉じる
+parent.reset	重設進度	重置进度	Reset progress	進行状況をリセット
+parent.resetConfirm	再按一次確定重設	再按一次确定重置	Tap again to confirm reset	もう一度押すとリセット確定
+parent.wishlist	Steam 願望清單	Steam 愿望清单	Steam Wishlist	Steam ウィッシュリスト
+parent.barMode	桌角窄條模式	桌角窄条模式	Desk bar mode	デスクバーモード
+parent.volume	音量	音量	Volume	音量
+sticker.progress	貼紙進度	贴纸进度	Sticker progress	シールの進み具合

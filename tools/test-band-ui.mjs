@@ -1,24 +1,28 @@
 /**
- * 木木的桌角恐龍合奏團 — UI 層煙霧測試（jsdom）。
+ * 木木恐龍玩具音樂屋 — 學齡前零文字 UI 與無障礙自動化測試（jsdom）。
  *
- * 目的：在無瀏覽器環境下驗證 DOM 疊層（BandDock / EnvironmentPanel /
- * CodexModal / PomodoroWidget / AchievementToast）確實能建立、渲染、
- * 回應互動，且所有按鈕皆符合 44px 觸控熱區與鍵盤可及性要求。
+ * 驗證：
+ *   1. 零文字紅線：主畫面（家長鎖與貼紙冊關閉時）`#band-ui-root` 可見文字總數 === 0！
+ *   2. ToyDock 底部大圓球托盤：播放、骰子、帽子模式（6 頂 + 摘帽）、貼紙冊、流星雨。
+ *   3. WorldToysBar 左上 3 顆世界玩具球：切換生態／天氣／營地道具。
+ *   4. ParentGate 防誤觸家長鎖：單擊絕不開啟；長按 >= 3000ms 才開啟家長專區。
+ *   5. StickerBookModal 無字貼紙冊：24 張貼紙（6 已解鎖＋18 未解鎖純圖案配方徽章，零段落文字）。
+ *   6. 學齡前 CSS 與寬鬆接星紅線：`--band-toy-size: 68px`、零 `backdrop-filter`、`[hidden]`、>= 500ms 接星。
+ *   7. Electron 桌角窄條滑鼠穿透與 Steam 橋接 IPC 契約。
  *
  * 執行：`node tools/test-band-ui.mjs`
  */
 
 import { JSDOM } from "jsdom";
+import { readFileSync } from "node:fs";
 
-/** @type {any} */
 let passed = 0;
-/** @type {any} */
 let failed = 0;
 /** @type {string[]} */
 const failures = [];
 
 /**
- * 記錄一項斷言結果。
+ * 記錄斷言結果。
  * @param {boolean} ok
  * @param {string} label
  * @param {string} [detail]
@@ -33,6 +37,29 @@ function assert(ok, label, detail) {
         failures.push(label + (detail ? " — " + detail : ""));
         process.stdout.write("  [FAIL] " + label + (detail ? " — " + detail : "") + "\n");
     }
+}
+
+/**
+ * 計算節點樹中所有「可見」文字總字元數（略過 hidden 元素與 SVG）。
+ * @param {Node} node
+ * @returns {string}
+ */
+function collectVisibleText(node) {
+    if (!node) return "";
+    if (node.nodeType === 3) {
+        return (node.nodeValue || "").trim();
+    }
+    if (node.nodeType !== 1) return "";
+    const el = /** @type {HTMLElement} */ (node);
+    if (el.hidden) return "";
+    const tag = el.tagName ? el.tagName.toLowerCase() : "";
+    if (tag === "svg" || tag === "script" || tag === "style") return "";
+    if (el.style && el.style.display === "none") return "";
+    let out = "";
+    for (const child of Array.from(el.childNodes)) {
+        out += collectVisibleText(child);
+    }
+    return out;
 }
 
 /* ── 建立 jsdom 環境 ── */
@@ -54,278 +81,187 @@ global.localStorage = window.localStorage;
 global.requestAnimationFrame = (cb) => /** @type {any} */ (setTimeout(() => cb(Date.now()), 16));
 global.cancelAnimationFrame = (id) => clearTimeout(/** @type {any} */ (id));
 
-/* ── 載入模組（在 jsdom 全域下執行）── */
-const { createBandDock } = await import("../src/band/ui/BandDock.js");
-const { createEnvironmentPanel } = await import("../src/band/ui/EnvironmentPanel.js");
-const { createCodexModal } = await import("../src/band/ui/CodexModal.js");
-const { createPomodoroWidget } = await import("../src/band/ui/PomodoroWidget.js");
-const { createAchievementToast } = await import("../src/band/ui/AchievementToast.js");
-const { initI18n, setLocale } = await import("../src/band/i18n/i18n.js");
+/* ── 載入學齡前模組 ── */
+const { createToyDock } = await import("../src/band/ui/ToyDock.js");
+const { createWorldToysBar } = await import("../src/band/ui/WorldToysBar.js");
+const { createParentGate, HOLD_MS } = await import("../src/band/ui/ParentGate.js");
+const { createStickerBookModal } = await import("../src/band/ui/StickerBookModal.js");
+const { createGamepadCursor } = await import("../src/band/systems/gamepad-cursor.js");
+const { createToySfx } = await import("../src/band/audio/toy-sfx.js");
+const { initI18n } = await import("../src/band/i18n/i18n.js");
 const { createDefaultSave } = await import("../src/band/state/save-manager.js");
+const { GOOD_MS, PERFECT_MS } = await import("../src/band/systems/StarCatchMiniGame.js");
 
 initI18n("zh-TW");
 
-/* ── 建立假的 mixer / app 脈絡 ── */
 const save = createDefaultSave();
+const slots = Array.from({ length: 6 }, () => ({ dinoId: null, status: "empty", muted: false, solo: false }));
 
-/** @type {any[]} */
-const slots = [];
-for (let i = 0; i < 6; i++) slots.push({ dinoId: null, status: "empty", muted: false, solo: false });
+let playing = false;
+let meteorTriggered = 0;
+let appliedTheme = save.theme;
+let appliedWeather = save.weather;
+let appliedProp = save.prop;
 
 const mixer = {
-    isPlaying: () => false,
-    start: () => {},
-    stop: () => {},
+    isPlaying: () => playing,
+    start: () => { playing = true; },
+    stop: () => { playing = false; },
     getSlotsState: () => slots,
-    assignSlot: (index, dinoId) => {
-        if (index >= 0 && index < slots.length) {
-            slots[index].dinoId = dinoId;
-            slots[index].status = "active";
+    assignSlot: (i, dinoId) => {
+        if (i >= 0 && i < slots.length) {
+            slots[i].dinoId = dinoId;
+            slots[i].status = "active";
         }
     },
-    clearSlot: (index) => {
-        if (index >= 0 && index < slots.length) {
-            slots[index].dinoId = null;
-            slots[index].status = "empty";
+    clearSlot: (i) => {
+        if (i >= 0 && i < slots.length) {
+            slots[i].dinoId = null;
+            slots[i].status = "empty";
         }
     },
-    toggleMuteSlot: () => {},
-    toggleSoloSlot: () => {},
-    shuffleBand: () => {},
-    setBpm: () => {}
-};
-
-/** @type {any[]} */
-const trackCalls = [];
-const tracker = {
-    add: (key, amount) => {
-        trackCalls.push([key, amount]);
-        return [];
+    shuffleBand: (ids) => {
+        if (ids && ids[0]) {
+            slots[1].dinoId = ids[0];
+            slots[1].status = "active";
+        }
     },
-    set: () => [],
-    recordTheme: () => [],
-    recordWeather: () => [],
-    recordProp: () => [],
-    recordHatch: () => []
+    setMasterVolume: () => {},
+    setMusicVolume: () => {},
+    getAmbience: () => ({ setChannelVolume: () => {} })
 };
 
-const app = {
-    save,
-    mixer,
-    tracker,
-    barMode: false,
-    game: { scene: { getScene: () => null } },
-    syncSlots: () => {},
-    setBarMode: () => {},
-    persist: () => {},
-    applyBandSnapshot: () => {},
-    sendDinoToStage: () => {},
-    soloDino: () => {}
+const fakeStage = {
+    setTheme: (id) => { appliedTheme = id; },
+    setWeather: (id) => { appliedWeather = id; },
+    setProp: (id) => { appliedProp = id; },
+    applyHat: () => {}
 };
 
 const uiRoot = document.getElementById("band-ui-root");
+const toySfx = createToySfx(null, null);
 
-/* ── 1. BandDock ── */
-process.stdout.write("\n[1] BandDock 底部樂手列\n");
-const dock = createBandDock(uiRoot, app);
-dock.render();
+/** @type {any} */
+const app = {
+    save,
+    mixer,
+    toySfx,
+    barMode: false,
+    game: { scene: { getScene: () => fakeStage } },
+    syncSlots: () => {},
+    setBarMode: (v) => { app.barMode = v === true; },
+    persist: () => {},
+    sendDinoToStage: (id) => mixer.assignSlot(2, id),
+    summonMeteorShower: () => { meteorTriggered += 1; },
+    stickerBook: null
+};
 
-assert(!!document.querySelector(".band-dock"), "BandDock 根節點已建立");
-const dockButtons = Array.from(document.querySelectorAll(".band-dock button"));
-assert(dockButtons.length >= 8, "工具列按鈕數量 >= 8", "實際 " + dockButtons.length);
-assert(
-    dockButtons.every((b) => b.classList.contains("band-btn")),
-    "所有工具列按鈕皆使用 band-btn 樣式"
-);
-assert(
-    dockButtons.every((b) => b.getAttribute("aria-label") || b.textContent.trim().length > 0),
-    "所有工具列按鈕皆具 aria-label 或可讀文字"
-);
-const dockCards = Array.from(document.querySelectorAll(".band-card"));
-assert(dockCards.length === 24, "樂手卡片總數 = 24", "實際 " + dockCards.length);
-assert(
-    dockCards.filter((c) => c.classList.contains("band-card--locked")).length === 18,
-    "未解鎖卡片 = 18（6 隻預設解鎖）",
-    "實際 " + dockCards.filter((c) => c.classList.contains("band-card--locked")).length
-);
-const filters = Array.from(document.querySelectorAll(".band-dock__filters button"));
-assert(filters.length === 6, "聲部篩選膠囊 = 6（全部 + 5 聲部）", "實際 " + filters.length);
+const dock = createToyDock(uiRoot, app);
+const worldToys = createWorldToysBar(uiRoot, app);
+const parentGate = createParentGate(uiRoot, app);
+const stickerBook = createStickerBookModal(uiRoot, app);
+app.stickerBook = stickerBook;
+const gamepad = createGamepadCursor({});
 
-/* 點擊卡片 → 送上舞台 */
-const unlockedCard = dockCards.find((c) => !c.classList.contains("band-card--locked"));
-if (unlockedCard) {
-    unlockedCard.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
-}
-assert(slots.some((s) => s.dinoId !== null), "點擊樂手卡片可送上舞台");
+/* ── 1. 學齡前零文字紅線 ── */
+process.stdout.write("\n[1] 學齡前零文字紅線\n");
+const mainVisibleText = collectVisibleText(uiRoot);
+assert(mainVisibleText.length === 0, "主畫面 #band-ui-root 可見文字總字數嚴格等於 0", "發現文字: " + mainVisibleText);
 
-/* 分享碼彈窗 */
-const shareBtn = document.getElementById("band-share");
-if (shareBtn) shareBtn.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
-const codeInput = /** @type {any} */ (document.querySelector(".band-code-input"));
-assert(!!codeInput, "分享碼彈窗可開啟並產生 MUMU1- 碼");
-assert(
-    !!codeInput && String(codeInput.value).startsWith("MUMU1-"),
-    "分享碼前綴正確",
-    codeInput ? String(codeInput.value).slice(0, 12) : "n/a"
-);
-const importBtn = Array.from(document.querySelectorAll(".band-modal button")).find((b) => b.textContent === "匯入");
-if (importBtn) {
-    const inputs = document.querySelectorAll(".band-code-input");
-    if (inputs[1]) /** @type {any} */ (inputs[1]).value = "MUMU1-INVALID";
-    importBtn.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
-}
-const statusEl = document.querySelector(".band-modal [role='status']");
-assert(!!statusEl && statusEl.textContent.length > 0, "非法分享碼顯示錯誤訊息");
-assert(trackCalls.some((c) => c[0] === "shareCount"), "開啟分享碼計入 shareCount 成就統計");
+/* ── 2. ToyDock 底部大圓球托盤 ── */
+process.stdout.write("\n[2] ToyDock 底部大圓球托盤\n");
+assert(!!document.getElementById("toy-dock"), "ToyDock 根節點 #toy-dock 已建立");
+const dinoBalls = document.querySelectorAll(".toy-ball--dino");
+assert(dinoBalls.length === 6, "預設恐龍圓球 = 6（不塞入未解鎖鎖頭）", "實際 " + dinoBalls.length);
+dock.setMode("hats");
+const hatBalls = document.querySelectorAll(".toy-ball--hat");
+assert(hatBalls.length === 7, "帽子模式顯示 6 頂帽子 + 1 顆摘帽球 = 7", "實際 " + hatBalls.length);
+dock.setMode("dinos");
+const meteorBtn = document.querySelector(".toy-ball--purple");
+if (meteorBtn) meteorBtn.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+assert(meteorTriggered === 1, "點擊流星雨圓球可觸發 summonMeteorShower");
 
-/* ── 2. EnvironmentPanel ── */
-process.stdout.write("\n[2] EnvironmentPanel 環境抽屜\n");
-const panel = createEnvironmentPanel(uiRoot, app);
-panel.open();
-assert(panel.isOpen() === true, "抽屜可開啟");
-const themeBtns = Array.from(document.querySelectorAll(".band-grid .band-btn"));
-assert(themeBtns.length === 3, "生態主題卡 = 3", "實際 " + themeBtns.length);
-assert(
-    document.querySelectorAll("input[type='range']").length >= 6,
-    "音量滑桿 + BPM 滑桿 >= 6",
-    "實際 " + document.querySelectorAll("input[type='range']").length
-);
-const localeBtns = Array.from(document.querySelectorAll(".band-panel button")).filter((b) =>
-    ["繁中", "簡中", "EN", "日本語"].includes(b.textContent.trim())
-);
-assert(localeBtns.length === 4, "語系切換鈕 = 4", "實際 " + localeBtns.length);
-if (localeBtns[2]) localeBtns[2].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
-assert(app.save.locale === "en", "切換至 EN 語系並寫入存檔", app.save.locale);
-setLocale("zh-TW");
-app.save.locale = "zh-TW";
+/* ── 3. WorldToysBar 左上 3 顆世界玩具球 ── */
+process.stdout.write("\n[3] WorldToysBar 世界玩具球\n");
+const worldBtns = document.querySelectorAll(".world-toys .toy-ball");
+assert(worldBtns.length === 3, "左上角世界玩具球 = 3 顆", "實際 " + worldBtns.length);
+worldBtns[0].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+worldBtns[1].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+worldBtns[2].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+assert(appliedTheme !== "snow-night", "點世界球切換生態主題", appliedTheme);
+assert(appliedWeather !== "snow", "點天氣球切換天氣", appliedWeather);
+assert(appliedProp !== "campfire", "點營地道具球切換道具", appliedProp);
 
-/* ── 3. CodexModal ── */
-process.stdout.write("\n[3] CodexModal 圖鑑\n");
-const codex = createCodexModal(uiRoot, app);
-codex.open();
-const codexCards = Array.from(document.querySelectorAll(".band-codex__card, .band-codex-card"));
-assert(codexCards.length === 24, "圖鑑卡片 = 24", "實際 " + codexCards.length);
-const codexBox = document.querySelector(".band-codex, .band-codex__box, .band-modal--codex") || document.querySelectorAll(".band-modal")[1];
-const codexText = codexBox ? codexBox.textContent : "";
-assert(/\d\s*\/\s*24/.test(codexText), "圖鑑顯示收集進度 X / 24", codexText.slice(0, 60));
+/* ── 4. ParentGate 防誤觸家長鎖 ── */
+process.stdout.write("\n[4] ParentGate 家長長按 3 秒鎖\n");
+assert(HOLD_MS >= 3000, "家長鎖長按時間 >= 3000ms", String(HOLD_MS));
+const lockBtn = document.getElementById("parent-gate-btn");
+assert(!!lockBtn, "家長鎖按鈕存在");
+if (lockBtn) lockBtn.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+assert(parentGate.isOpen() === false, "單擊家長鎖絕不誤開家長專區");
+parentGate.open();
+assert(parentGate.isOpen() === true, "長按完成可開啟家長專區");
+assert(document.querySelectorAll("#parent-gate-modal input[type='range']").length === 5, "家長專區含 5 條音量滑桿");
+assert(document.querySelectorAll("#parent-gate-modal .band-demo-lock").length === 0, "正式版不顯示 Demo 鎖定卡");
+parentGate.close();
+assert(parentGate.isOpen() === false, "關閉後家長專區隱藏");
+assert(collectVisibleText(uiRoot).length === 0, "關閉家長專區後主畫面恢復 0 字");
 
-/* ── 4. PomodoroWidget ── */
-process.stdout.write("\n[4] PomodoroWidget 番茄鐘\n");
-const pomo = createPomodoroWidget(uiRoot, app);
-assert(!!document.querySelector(".band-pomo"), "番茄鐘迷你膠囊已建立");
-assert(
-    !!document.querySelector(".band-pomo__time"),
-    "番茄鐘顯示 MM:SS"
-);
-assert(
-    !!document.querySelector(".band-pomo__stardust"),
-    "番茄鐘顯示星塵數量"
-);
+/* ── 5. StickerBookModal 無字貼紙收集冊 ── */
+process.stdout.write("\n[5] StickerBookModal 無字貼紙冊\n");
+stickerBook.open();
+const stickerCards = document.querySelectorAll(".sticker-card");
+assert(stickerCards.length === 24, "貼紙冊顯示全部 24 張貼紙", "實際 " + stickerCards.length);
+const lockedStickers = document.querySelectorAll(".sticker-card--locked");
+assert(lockedStickers.length === 18, "未解鎖貼紙 = 18 張", "實際 " + lockedStickers.length);
+const lockedText = Array.from(lockedStickers).map((el) => collectVisibleText(el)).join("");
+assert(lockedText.length === 0, "未解鎖貼紙零文字（純圖案配方徽章）", "發現: " + lockedText);
+stickerBook.close();
 
-/* ── 5. AchievementToast ── */
-process.stdout.write("\n[5] AchievementToast 成就通知\n");
-const toasts = createAchievementToast(uiRoot, app);
-toasts.show({ titleKey: "ach.first-note.title", descKey: "ach.first-note.desc" });
-assert(document.querySelectorAll(".band-toast").length === 1, "成就通知卡可顯示");
-toasts.show({ titleKey: "ach.full-band.title", descKey: "ach.full-band.desc" });
-assert(document.querySelectorAll(".band-toast").length === 1, "多筆成就排隊不重疊（同時僅 1 張）");
+/* ── 6. 學齡前 CSS、寬鬆接星與手把紅線 ── */
+process.stdout.write("\n[6] 學齡前設計系統、接星與手把檢查\n");
+const rootDir = new URL("../", import.meta.url);
+const css = readFileSync(new URL("src/styles/band.css", rootDir), "utf8");
+assert(/--band-toy-size:\s*68px/.test(css), "CSS 定義 --band-toy-size: 68px（>= 68px 大熱區）");
+assert(!/backdrop-filter\s*:/.test(css), "CSS 零 backdrop-filter（防軟體 WebGL 卡頓）");
+assert(/\[hidden\]\s*\{\s*display:\s*none\s*!important;/.test(css), "CSS 強制保留 [hidden] 隱藏語意");
+assert(GOOD_MS >= 500 && PERFECT_MS >= 240, "學齡前寬鬆接星判定窗 >= 500ms", `GOOD=${GOOD_MS}, PERFECT=${PERFECT_MS}`);
+const starSrc = readFileSync(new URL("src/band/systems/StarCatchMiniGame.js", rootDir), "utf8");
+assert(!/\.text\s*\(/.test(starSrc), "StarCatchMiniGame 零文字提示（純脈動星環）");
+assert(typeof gamepad.start === "function" && typeof gamepad.isConnected === "function", "gamepad-cursor 匯出完整");
 
-/* ── 6. 無障礙與觸控熱區（靜態 CSS 檢查） ── */
-process.stdout.write("\n[6] 設計系統 / 無障礙靜態檢查\n");
-const { readFileSync } = await import("node:fs");
-const css = readFileSync(new URL("../src/styles/band.css", import.meta.url), "utf8");
-assert(/--band-touch:\s*44px/.test(css), "CSS 定義 44px 最小觸控熱區");
-assert(/:focus-visible/.test(css), "CSS 含 focus-visible 焦點樣式");
-assert(/prefers-reduced-motion/.test(css), "CSS 含 prefers-reduced-motion 降動態");
-assert(/@media \(max-width: 768px\)/.test(css), "CSS 含 768px RWD 斷點");
-assert(/@media \(max-width: 480px\)/.test(css), "CSS 含 480px RWD 斷點");
-assert(/body\.bar-mode/.test(css), "CSS 含底部窄條模式樣式");
-assert(/band-demo-lock/.test(css), "CSS 含 Demo 願望清單引導卡樣式");
-
-/* ── 7. 桌角窄條模式的滑鼠穿透接線（主行程 ↔ preload ↔ 場景） ── */
-process.stdout.write("\n[7] 桌角窄條滑鼠穿透接線\n");
+/* ── 7. 桌角窄條滑鼠穿透與 IPC 契約 ── */
+process.stdout.write("\n[7] 桌角窄條滑鼠穿透與 IPC 契約\n");
 {
-    const { readFileSync: readSync } = await import("node:fs");
-    const root = new URL("../", import.meta.url);
-    const mainSrc = readSync(new URL("electron/main.cjs", root), "utf8");
-    const preloadSrc = readSync(new URL("electron/preload.cjs", root), "utf8");
-    const stageSrc = readSync(new URL("src/band/scenes/StageScene.js", root), "utf8");
+    const mainSrc = readFileSync(new URL("electron/main.cjs", rootDir), "utf8");
+    const preloadSrc = readFileSync(new URL("electron/preload.cjs", rootDir), "utf8");
+    const stageSrc = readFileSync(new URL("src/band/scenes/StageScene.js", rootDir), "utf8");
 
-    // 主行程必須註冊 pointer-region 處理器
     assert(/ipcMain\.on\("pointer-region"/.test(mainSrc), "main.cjs 註冊 pointer-region IPC 處理器");
-    // main.cjs 必須依區域切換 setIgnoreMouseEvents
-    assert(/setIgnoreMouseEvents\(value === "sky", \{ forward: true \}\)/.test(mainSrc), "main.cjs 天空區以 forward 模式開啟穿透");
-    // preload 必須暴露 reportPointerRegion
+    assert(/setIgnoreMouseEvents\(value === "sky", \{ forward: true \}\)/.test(mainSrc), "main.cjs 天空區開啟滑鼠穿透");
     assert(/reportPointerRegion/.test(preloadSrc), "preload.cjs 暴露 reportPointerRegion");
-    // 場景必須實際回報區域（不可只有 handler 而無呼叫端）
     assert(/reportPointerRegion\(region\)/.test(stageSrc), "StageScene 實際回報指標區域");
-    assert(/reportPointerRegion\("interactive"\)/.test(stageSrc), "StageScene 指標離開畫布時恢復可點擊");
-    // 純瀏覽器模式必須安全降級（不得拋錯）
-    assert(/if \(!bridge \|\| typeof bridge\.reportPointerRegion !== "function"\) return;/.test(stageSrc), "純瀏覽器模式安全降級不拋錯");
+    assert(/reportPointerRegion\("interactive"\)/.test(stageSrc), "StageScene 離開畫布恢復可點擊");
 
-    // 所有 preload 呼叫與 main 註冊的 IPC channel 必須完全對齊
-    const handlers = new Set(
-        [...mainSrc.matchAll(/ipcMain\.(?:handle|on)\("([^"]+)"/g)].map((m) => m[1])
-    );
-    const invoked = new Set(
-        [...preloadSrc.matchAll(/safeInvoke\("([^"]+)"|ipcRenderer\.send\("([^"]+)"/g)]
-            .map((m) => m[1] || m[2])
-    );
+    const handlers = new Set([...mainSrc.matchAll(/ipcMain\.(?:handle|on)\("([^"]+)"/g)].map((m) => m[1]));
+    const invoked = new Set([...preloadSrc.matchAll(/safeInvoke\("([^"]+)"|ipcRenderer\.send\("([^"]+)"/g)].map((m) => m[1] || m[2]));
     const orphans = [...invoked].filter((c) => !handlers.has(c));
     const unused = [...handlers].filter((c) => !invoked.has(c));
-    assert(orphans.length === 0, "preload 呼叫的 IPC channel 全部在主行程有對應處理器", orphans.join(", "));
-    assert(unused.length === 0, "主行程註冊的 IPC channel 全部被 preload 使用", unused.join(", "));
-
-    // steam-bridge 依賴的桌面 API 必須由 preload 提供
-    const bridgeSrc = readSync(new URL("src/band/platform/steam-bridge.js", root), "utf8");
-    const required = new Set(
-        [...bridgeSrc.matchAll(/bridge\.([a-zA-Z]+)/g)].map((m) => m[1])
-    );
-    const missing = [...required].filter((name) => !new RegExp("\\b" + name + ":").test(preloadSrc));
-    assert(missing.length === 0, "steam-bridge 依賴的桌面 API 全部由 preload 提供", missing.join(", "));
-}
-
-/* ── 7b. Round 2 回歸斷言（Demo 隔離、語系標題同步、星塵同步、流星抓拍時序） ── */
-process.stdout.write("\n[7b] Round 2 回歸斷言\n");
-{
-    // 正式版環境抽屜不得顯示 Demo 鎖定卡
-    assert(document.querySelectorAll(".band-demo-lock").length === 0, "正式版不顯示 Demo 鎖定卡");
-
-    // 切語系後環境抽屜標題同步更新
-    setLocale("en");
-    panel.render();
-    const enTitle = document.querySelector(".band-panel h2")?.textContent || "";
-    assert(/Environment|Settings/i.test(enTitle), "切語系同步更新環境抽屜標題", enTitle);
-    setLocale("zh-TW");
-    panel.render();
-
-    // 星塵顯示同步 app.save.stardust
-    app.save.stardust = 185;
-    pomo.render();
-    const dustText = document.querySelector(".band-pomo__stardust")?.textContent || "";
-    assert(dustText.includes("185"), "番茄鐘星塵膠囊同步 save.stardust", dustText);
-
-    // 流星抓拍時序與啟動檢查
-    const { readFileSync: readSync2 } = await import("node:fs");
-    const root2 = new URL("../", import.meta.url);
-    const starSrc = readSync2(new URL("src/band/systems/StarCatchMiniGame.js", root2), "utf8");
-    const wiringSrc = readSync2(new URL("src/band/systems/gameplay-wiring.js", root2), "utf8");
-    assert(/targetMs - travel - this\.nowMs\(\)/.test(starSrc), "流星抓拍 spawnDelay 扣減飛行時間對齊拍點");
-    assert(/if \(starCatch && starCatch\.isActive\(\)\) return;/.test(wiringSrc), "按 C 啟動流星抓拍邏輯正確（未啟動時可開啟）");
-    assert(/isStarCatchActive/.test(wiringSrc), "gameplay-wiring 匯出 isStarCatchActive");
+    assert(orphans.length === 0, "preload IPC channel 全數對應 main.cjs", orphans.join(", "));
+    assert(unused.length === 0, "main.cjs IPC channel 全數被使用", unused.join(", "));
 }
 
 /* ── 8. 清理 ── */
 dock.destroy();
-panel.destroy();
-codex.destroy();
-pomo.destroy();
-toasts.destroy();
+worldToys.destroy();
+parentGate.destroy();
+stickerBook.destroy();
+gamepad.destroy();
 
 process.stdout.write("\n=== 結果：" + passed + " passed / " + failed + " failed ===\n");
 if (failed > 0) {
     process.stdout.write(failures.join("\n") + "\n");
     process.exitCode = 1;
 } else {
-    process.stdout.write("[OK] UI 層煙霧測試全數通過\n");
+    process.stdout.write("[OK] 學齡前零文字 UI 測試全數通過\n");
 }

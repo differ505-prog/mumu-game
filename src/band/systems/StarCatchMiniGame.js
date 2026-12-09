@@ -1,33 +1,34 @@
 /**
- * 「流星抓拍」主動節奏小挑戰。
+ * 「學齡前寬鬆接大星星」主動節奏小挑戰（100% 零文字提示）。
  *
  * 匯出：`export default class StarCatchMiniGame`
  * 建構子 `(scene, bandMixer, callbacks)`；公開方法：
  * `triggerShower(beatsCount?)`、`handleTap()`、`isActive()`、`destroy()`。
  *
- * 判定：
- * - 誤差 `<= 110ms`：Perfect（+15 星塵、連擊 +1、孵化加速 6 秒）
- * - 誤差 `<= 220ms`：Good（+8 星塵、連擊 +1、孵化加速 3 秒）
- * - 漏接：溫柔化成雪花飄散，**完全不懲罰**。
+ * 學齡前友善設計：
+ * - 無文字提示，僅以脈動暖金發光大星環引導。
+ * - 每顆流星皆有 >= 100×100px 直接點擊熱區（也可按 Space / 手把 A 接星）。
+ * - 超寬鬆判定窗：`PERFECT_MS = 260`、`GOOD_MS = 500`，漏接零懲罰。
  */
 
 import { ROLE_COLORS } from "../data/config.js";
-import { t } from "../i18n/i18n.js";
 
-/** Perfect 判定窗（毫秒）。 */
-const PERFECT_MS = 110;
-/** Good 判定窗（毫秒）。 */
-const GOOD_MS = 220;
+/** Perfect 判定窗（毫秒，學齡前友善）。 */
+export const PERFECT_MS = 260;
+/** Good 判定窗（毫秒，學齡前超寬鬆 >= 500ms）。 */
+export const GOOD_MS = 500;
 /** Perfect 星塵獎勵。 */
 const PERFECT_REWARD = 15;
 /** Good 星塵獎勵。 */
 const GOOD_REWARD = 8;
 /** Perfect 孵化加速秒數。 */
-const PERFECT_HATCH = 6;
+const PERFECT_HATCH = 8;
 /** Good 孵化加速秒數。 */
-const GOOD_HATCH = 3;
+const GOOD_HATCH = 5;
 /** 一次流星雨的流星數。 */
 const SHOWER_COUNT = 8;
+/** 學齡前大流星點擊熱區尺寸（>= 100px）。 */
+const STAR_HIT_SIZE = 104;
 
 export default class StarCatchMiniGame {
     /**
@@ -49,12 +50,7 @@ export default class StarCatchMiniGame {
         /** @type {any} */
         this.ringGfx = null;
         /** @type {any} */
-        this.hintText = null;
-
-        /** @type {any} */
-        this.unsubBeat = null;
-        /** @type {any} */
-        this.unsubNote = null;
+        this.ringTween = null;
     }
 
     /**
@@ -65,6 +61,18 @@ export default class StarCatchMiniGame {
         const ctx = this.mixer && this.mixer.audioCtx ? this.mixer.audioCtx : null;
         if (ctx && typeof ctx.currentTime === "number") return ctx.currentTime * 1000;
         return Date.now();
+    }
+
+    /**
+     * 播放接星閃耀音效。
+     * @param {number} combo
+     * @returns {void}
+     */
+    playStarDing(combo) {
+        const app = typeof window !== "undefined" ? window.bandApp : null;
+        if (app && app.toySfx && typeof app.toySfx.starDing === "function") {
+            app.toySfx.starDing(combo);
+        }
     }
 
     /**
@@ -81,7 +89,7 @@ export default class StarCatchMiniGame {
 
         const bpm = this.mixer && typeof this.mixer.getBpm === "function" ? this.mixer.getBpm() : 90;
         const beatMs = 60000 / bpm;
-        const travel = Math.max(420, beatMs * 1.5);
+        const travel = Math.max(520, beatMs * 1.8);
         const startMs = this.nowMs();
 
         for (let i = 0; i < count; i++) {
@@ -94,40 +102,42 @@ export default class StarCatchMiniGame {
         }
 
         // 結束回收
-        this.scene.time.delayedCall((count + 3) * beatMs + 1200, () => {
+        this.scene.time.delayedCall((count + 3) * beatMs + 1400, () => {
             this.finish();
         });
     }
 
     /**
-     * 建立視覺元素（星環 + 提示文字）。
+     * 建立純視覺脈動發光星環（零文字）。
      * @returns {void}
      */
     buildVisuals() {
         if (this.ringGfx) return;
         const w = this.scene.scale.width;
         const h = this.scene.scale.height;
-        this.ringGfx = this.scene.add.graphics().setDepth(50);
-        this.ringGfx.lineStyle(4, ROLE_COLORS.sparkle, 0.85);
-        this.ringGfx.strokeCircle(w / 2, h * 0.32, 72);
-        this.ringGfx.lineStyle(2, ROLE_COLORS.sparkle, 0.35);
-        this.ringGfx.strokeCircle(w / 2, h * 0.32, 88);
+        const cx = w / 2;
+        const cy = h * 0.34;
+        this.ringGfx = this.scene.add.graphics().setPosition(cx, cy).setDepth(50).setScrollFactor(0);
+        this.ringGfx.fillStyle(0xffd166, 0.12);
+        this.ringGfx.fillCircle(0, 0, 82);
+        this.ringGfx.lineStyle(5, ROLE_COLORS.sparkle, 0.9);
+        this.ringGfx.strokeCircle(0, 0, 78);
+        this.ringGfx.lineStyle(3, 0xffd166, 0.7);
+        this.ringGfx.strokeCircle(0, 0, 96);
 
-        this.hintText = this.scene.add
-            .text(w / 2, h * 0.32 + 116, t("starCatch.hint"), {
-                font: "700 18px " + '"PingFang TC", system-ui, sans-serif',
-                color: "#e8f1fb",
-                stroke: "#0c1c3e",
-                strokeThickness: 4
-            })
-            .setOrigin(0.5)
-            .setScrollFactor(0)
-            .setDepth(51)
-            .setAlpha(0.92);
+        this.ringTween = this.scene.tweens.add({
+            targets: this.ringGfx,
+            scaleX: { from: 0.95, to: 1.08 },
+            scaleY: { from: 0.95, to: 1.08 },
+            duration: 520,
+            yoyo: true,
+            repeat: -1,
+            ease: "Sine.easeInOut"
+        });
     }
 
     /**
-     * 產生一顆流星。
+     * 產生一顆超大可點擊流星。
      * @param {number} targetMs 對齊的拍點（毫秒）
      * @param {number} index
      * @param {number} [travelMs]
@@ -137,31 +147,44 @@ export default class StarCatchMiniGame {
         const w = this.scene.scale.width;
         const h = this.scene.scale.height;
         const ringX = w / 2;
-        const ringY = h * 0.32;
-        const offset = (index - SHOWER_COUNT / 2) * 18;
-        const startX = ringX + offset * 2.4;
-        const startY = -40;
+        const ringY = h * 0.34;
+        const offset = (index - SHOWER_COUNT / 2) * 24;
+        const startX = ringX + offset * 2.1;
+        const startY = -48;
 
-        const star = this.scene.add.star(startX, startY, 5, 4, 7, 0xfff3b0, 1).setDepth(52);
-        this.meteors.push({ star, targetMs, caught: false });
+        const star = this.scene.add.star(startX, startY, 5, 11, 22, 0xffd166, 1).setDepth(52);
+        star.setStrokeStyle(3, 0x2d1e15, 1);
+        star.setInteractive(
+            new Phaser.Geom.Circle(0, 0, STAR_HIT_SIZE / 2),
+            Phaser.Geom.Circle.Contains
+        );
+
+        const entry = { star, targetMs, caught: false };
+        this.meteors.push(entry);
+
+        // 小孩直接點大流星即可接住（零挫折！）
+        star.on("pointerdown", () => {
+            if (!entry.caught) this.catchMeteor(entry, Math.abs(this.nowMs() - entry.targetMs));
+        });
 
         const bpm = this.mixer && typeof this.mixer.getBpm === "function" ? this.mixer.getBpm() : 90;
         const beatMs = 60000 / bpm;
-        const travel = Number.isFinite(travelMs) ? Math.max(220, travelMs) : Math.max(420, beatMs * 1.5);
+        const travel = Number.isFinite(travelMs) ? Math.max(320, travelMs) : Math.max(520, beatMs * 1.8);
 
         this.scene.tweens.add({
             targets: star,
             x: ringX + offset,
             y: ringY,
+            angle: 180,
             duration: travel,
             ease: "Sine.easeIn",
             onComplete: () => {
-                if (!this.destroyed && star.active) {
+                if (!this.destroyed && star.active && !entry.caught) {
                     this.scene.tweens.add({
                         targets: star,
                         alpha: 0,
-                        y: ringY + 26,
-                        duration: 420,
+                        y: ringY + 34,
+                        duration: 460,
                         ease: "Sine.easeOut",
                         onComplete: () => {
                             if (star.active) star.destroy();
@@ -173,7 +196,48 @@ export default class StarCatchMiniGame {
     }
 
     /**
-     * 玩家抓星（Space 或點擊）。
+     * 執行接住一顆流星的慶祝回饋。
+     * @param {any} entry
+     * @param {number} deltaMs
+     * @returns {any}
+     */
+    catchMeteor(entry, deltaMs) {
+        if (!entry || entry.caught || this.destroyed) return null;
+        entry.caught = true;
+        const perfect = deltaMs <= PERFECT_MS;
+        this.combo += 1;
+        if (this.combo > this.bestCombo) this.bestCombo = this.combo;
+
+        const reward = perfect ? PERFECT_REWARD : GOOD_REWARD;
+        const hatchBoost = perfect ? PERFECT_HATCH : GOOD_HATCH;
+        const palette = [0xffd166, 0xff7b72, 0x4ade80, 0x38bdf8, 0xc084fc];
+        const color = palette[this.combo % palette.length];
+
+        if (entry.star && entry.star.active) {
+            this.burst(entry.star.x, entry.star.y, color, perfect ? 18 : 12);
+            entry.star.destroy();
+        }
+        this.playStarDing(this.combo);
+
+        const result = {
+            rating: perfect ? "perfect" : "good",
+            reward,
+            hatchBoost,
+            combo: this.combo,
+            deltaMs: Math.round(deltaMs)
+        };
+        if (typeof this.callbacks.onReward === "function") {
+            try {
+                this.callbacks.onReward(result);
+            } catch {
+                // 忽略
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 玩家抓星（Space／點擊空白／手把 A）。
      * @returns {any} 判定結果
      */
     handleTap() {
@@ -194,37 +258,11 @@ export default class StarCatchMiniGame {
         if (!best || bestDelta > GOOD_MS) {
             return null;
         }
-
-        best.caught = true;
-        const perfect = bestDelta <= PERFECT_MS;
-        this.combo += 1;
-        if (this.combo > this.bestCombo) this.bestCombo = this.combo;
-
-        const reward = perfect ? PERFECT_REWARD : GOOD_REWARD;
-        const hatchBoost = perfect ? PERFECT_HATCH : GOOD_HATCH;
-        const color = perfect ? 0xffd166 : 0xbae6fd;
-
-        this.burst(best.star.x, best.star.y, color, perfect ? 14 : 8);
-
-        const result = {
-            rating: perfect ? "perfect" : "good",
-            reward,
-            hatchBoost,
-            combo: this.combo,
-            deltaMs: Math.round(bestDelta)
-        };
-        if (typeof this.callbacks.onReward === "function") {
-            try {
-                this.callbacks.onReward(result);
-            } catch {
-                // 忽略
-            }
-        }
-        return result;
+        return this.catchMeteor(best, bestDelta);
     }
 
     /**
-     * 迸出星爆粒子。
+     * 迸出彩虹星爆粒子。
      * @param {number} x
      * @param {number} y
      * @param {number} color
@@ -233,16 +271,19 @@ export default class StarCatchMiniGame {
      */
     burst(x, y, color, count) {
         if (!this.scene) return;
+        const rainbow = [color, 0xffd166, 0xfff3b0, 0x38bdf8, 0xc084fc];
         for (let i = 0; i < count; i++) {
             const angle = Phaser.Math.Between(0, 359);
-            const dist = Phaser.Math.Between(18, 52);
-            const dot = this.scene.add.circle(x, y, Phaser.Math.FloatBetween(2, 4), color, 0.95).setDepth(53);
+            const dist = Phaser.Math.Between(24, 68);
+            const dot = this.scene.add
+                .circle(x, y, Phaser.Math.FloatBetween(3, 6), rainbow[i % rainbow.length], 0.95)
+                .setDepth(53);
             this.scene.tweens.add({
                 targets: dot,
                 x: x + Math.cos(Phaser.Math.DegToRad(angle)) * dist,
                 y: y + Math.sin(Phaser.Math.DegToRad(angle)) * dist,
                 alpha: 0,
-                duration: Phaser.Math.Between(320, 620),
+                duration: Phaser.Math.Between(360, 680),
                 ease: "Cubic.easeOut",
                 onComplete: () => {
                     if (dot.active) dot.destroy();
@@ -262,13 +303,13 @@ export default class StarCatchMiniGame {
             if (meteor.star && meteor.star.active) meteor.star.destroy();
         }
         this.meteors.length = 0;
+        if (this.ringTween) {
+            this.ringTween.stop();
+            this.ringTween = null;
+        }
         if (this.ringGfx) {
             this.ringGfx.destroy();
             this.ringGfx = null;
-        }
-        if (this.hintText) {
-            this.hintText.destroy();
-            this.hintText = null;
         }
         if (typeof this.callbacks.onEnd === "function") {
             try {
@@ -290,9 +331,5 @@ export default class StarCatchMiniGame {
     destroy() {
         this.destroyed = true;
         this.finish();
-        if (this.unsubBeat) this.unsubBeat();
-        if (this.unsubNote) this.unsubNote();
-        this.unsubBeat = null;
-        this.unsubNote = null;
     }
 }

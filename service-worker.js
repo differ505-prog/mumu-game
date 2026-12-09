@@ -8,7 +8,7 @@
  *   其餘資源 cache-first 並背景更新
  */
 
-const CACHE_NAME = "mumu-band-v2";
+const CACHE_NAME = "mumu-toybox-v1";
 
 /** 預快取清單（Step 129：與磁碟實際檔案完全一致）。 */
 const PRECACHE = [
@@ -26,9 +26,12 @@ const PRECACHE = [
     "./src/band/audio/band-mixer.js",
     "./src/band/audio/clock.js",
     "./src/band/audio/sampler.js",
+    "./src/band/audio/toy-sfx.js",
     "./src/band/data/config.js",
     "./src/band/data/dinos.js",
+    "./src/band/data/hats.js",
     "./src/band/graphics/DinoPuppet.js",
+    "./src/band/graphics/EggBubbleView.js",
     "./src/band/data/achievements.js",
     "./src/band/data/demo-mode.js",
     "./src/band/platform/steam-bridge.js",
@@ -44,14 +47,20 @@ const PRECACHE = [
     "./src/band/state/save-manager.js",
     "./src/band/systems/StarCatchMiniGame.js",
     "./src/band/systems/focus-timer.js",
+    "./src/band/systems/gamepad-cursor.js",
     "./src/band/systems/gameplay-wiring.js",
     "./src/band/systems/recipe-lure.js",
     "./src/band/ui/AchievementToast.js",
     "./src/band/ui/BandDock.js",
     "./src/band/ui/CodexModal.js",
     "./src/band/ui/EnvironmentPanel.js",
+    "./src/band/ui/ParentGate.js",
     "./src/band/ui/PomodoroWidget.js",
+    "./src/band/ui/StickerBookModal.js",
+    "./src/band/ui/ToyDock.js",
+    "./src/band/ui/WorldToysBar.js",
     "./src/band/ui/icons.js",
+    "./src/band/ui/toy-icons.js",
     "./assets/scenes/christmas.webp",
     "./assets/scenes/forest.webp",
     "./assets/scenes/ice-age-christmas.webp",

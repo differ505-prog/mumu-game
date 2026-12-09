@@ -66,13 +66,21 @@ export function createGameplayWiring(app) {
             app.save.unlockedDinos.push(dino.id);
         }
         if (typeof app.persist === "function") app.persist();
-        if (stage && typeof stage.hatchEggCelebration === "function") stage.hatchEggCelebration(dino);
+        if (stage && typeof stage.hatchBubble === "function") {
+            stage.hatchBubble(() => {
+                if (stage && typeof stage.hatchEggCelebration === "function") stage.hatchEggCelebration(dino);
+            });
+        } else if (stage && typeof stage.hatchEggCelebration === "function") {
+            stage.hatchEggCelebration(dino);
+        }
         if (app.tracker) app.tracker.recordHatch(dino.id);
         if (app.toasts && typeof app.toasts.show === "function") {
             app.toasts.show({ titleKey: "dino." + dino.id + ".name", descKey: "recipe.hatched" });
         }
+        if (app.toySfx && typeof app.toySfx.hatchFanfare === "function") app.toySfx.hatchFanfare();
         if (app.dock && typeof app.dock.render === "function") app.dock.render();
         if (app.codex && typeof app.codex.render === "function") app.codex.render();
+        if (app.stickerBook && typeof app.stickerBook.render === "function") app.stickerBook.render();
     }
 
     /**
@@ -199,7 +207,16 @@ export function createGameplayWiring(app) {
         stage.events.on("update", (_time, delta) => {
             const dt = delta / 1000;
             lastFrame = dt;
-            lure.tick(dt, worldState());
+            const world = worldState();
+            // 4 歲小孩戳蛋 → 額外加速 5 秒
+            if (typeof stage.consumeEggBoost === "function") {
+                const boost = stage.consumeEggBoost();
+                if (boost > 0) lure.boostProgress(boost);
+            }
+            lure.tick(dt, world);
+            if (typeof stage.updateBubble === "function") {
+                stage.updateBubble(lure.getActiveTarget(), world);
+            }
         });
         void lastFrame;
 

@@ -10,10 +10,17 @@
 import { THEMES, WEATHERS, PROPS, STAGE_SLOTS, ROLE_COLORS } from "../data/config.js";
 import { getDinoById } from "../data/dinos.js";
 import DinoPuppet from "../graphics/DinoPuppet.js";
+import EggBubbleView from "../graphics/EggBubbleView.js";
 import { t } from "../i18n/i18n.js";
 
 /** 席位熱區尺寸（px）。 */
 const SLOT_HIT = 72;
+
+/** 中央聚光燈獨奏位索引。 */
+const SPOTLIGHT_SLOT = 2;
+
+/** 聚光燈位熱區尺寸（px，>= 84）。 */
+const SPOTLIGHT_HIT = 88;
 
 /** 手機斷點：寬度低於此值時席位改為錯落兩排。 */
 const MOBILE_BREAKPOINT = 640;
@@ -117,6 +124,15 @@ export default class StageScene extends Phaser.Scene {
         // 指標離開畫布（移到底部 DOM 工具列）→ 立即恢復可點擊，避免工具列被穿透
         this.input.on("pointerout", this.onPointerOut, this);
 
+        // 點擊夜空空白處 → 柔和發光彩色氣泡
+        this.input.on("pointerdown", (pointer, currentlyOver) => {
+            if (currentlyOver && currentlyOver.length > 0) return;
+            const inGroundArea = pointer.worldY > this.groundY() - 40;
+            if (inGroundArea) return;
+            this.burstBubbles(pointer.worldX, pointer.worldY);
+            this.playToySfx("propChime", "sky");
+        });
+
         // HTML5 拖放：從 BandDock 拖恐龍卡片上舞台
         this.bindHtml5Drop();
 
@@ -124,6 +140,28 @@ export default class StageScene extends Phaser.Scene {
         if (typeof window !== "undefined" && window.bandApp && typeof window.bandApp.syncSlots === "function") {
             window.bandApp.syncSlots();
         }
+
+        // 看圖孵蛋泡泡：先建立視覺物件（由 gameplay-wiring 每幀更新條件）
+        this.bubbleView = new EggBubbleView(this, 0, 0, {
+            onPoke: () => {
+                this.playToySfx("eggCrack");
+                this.eggBoostPending = 5;
+            }
+        });
+        this.bubbleView.setVisible(false);
+        this.layoutBubbleView();
+    }
+
+    /**
+     * 定位孵蛋泡泡（左側草地）。
+     * @returns {void}
+     */
+    layoutBubbleView() {
+        if (!this.bubbleView) return;
+        const gy = this.groundY();
+        const x = Math.max(90, Math.min(this.scale.width * 0.16, 220));
+        this.bubbleView.setPosition(x, gy - 30);
+        this.bubbleView.setDepth(28);
     }
 
     /**
@@ -196,6 +234,26 @@ export default class StageScene extends Phaser.Scene {
         /** @type {(e: any) => void} */
         this.onHtmlDrop = (e) => {
             e.preventDefault();
+            const hatPayload = e.dataTransfer ? e.dataTransfer.getData("application/x-mumu-hat") : "";
+            if (hatPayload) {
+                const hatPoint = this.canvasToWorld(e.clientX, e.clientY);
+                let hatTarget = null;
+                let hatDist = Infinity;
+                for (const hatPuppet of this.puppets) {
+                    if (!hatPuppet || !hatPuppet.active) continue;
+                    const hdx = hatPuppet.x - hatPoint.x;
+                    const hdy = hatPuppet.y - hatPoint.y;
+                    const hd = hdx * hdx + hdy * hdy;
+                    if (hd < hatDist) {
+                        hatDist = hd;
+                        hatTarget = hatPuppet;
+                    }
+                }
+                if (hatTarget && typeof hatTarget.getData === "function") {
+                    this.applyHat(hatTarget.getData("dinoId"), hatPayload === "__none__" ? null : hatPayload);
+                }
+                return;
+            }
             const raw = e.dataTransfer ? e.dataTransfer.getData("text/plain") : "";
             let dinoId = String(raw || "");
             if (dinoId.startsWith("dino:")) dinoId = dinoId.slice(5);
@@ -369,8 +427,8 @@ export default class StageScene extends Phaser.Scene {
     groundY() {
         const h = this.scale.height;
         if (this.barMode) return h - 56;
-        // 留出底部 BandDock 空間，讓 6 隻恐龍完全站在樂手列上方雪地上
-        return Math.max(210, h - Math.max(255, Math.round(h * 0.36)));
+        // 80% 開放大舞台：底部只留單排 <= 116px 圓球托盤
+        return Math.max(240, h - Math.max(150, Math.round(h * 0.22)));
     }
 
     /**
@@ -378,23 +436,18 @@ export default class StageScene extends Phaser.Scene {
      * @returns {void}
      */
     createSlots() {
+        // 中央聚光燈獨奏位（Slot 2）大型發光五角星地毯
+        this.spotlightCarpet = this.add.graphics().setDepth(-1);
         for (let i = 0; i < STAGE_SLOTS; i++) {
             const glow = this.add.graphics();
             const ring = this.add.graphics();
-            const label = this.add
-                .text(0, 0, String(i + 1), {
-                    font: "700 13px " + '"PingFang TC", system-ui, sans-serif',
-                    color: "#16294f"
-                })
-                .setOrigin(0.5)
-                .setAlpha(0.6);
-            const zone = this.add.zone(0, 0, SLOT_HIT, SLOT_HIT).setInteractive({ useHandCursor: true });
+            const zone = this.add.zone(0, 0, i === SPOTLIGHT_SLOT ? SPOTLIGHT_HIT : SLOT_HIT, i === SPOTLIGHT_SLOT ? SPOTLIGHT_HIT : SLOT_HIT).setInteractive({ useHandCursor: true });
             zone.setName("slot-zone-" + i);
             zone.on("pointerdown", () => this.onSlotPointerDown(i));
             zone.on("pointerover", () => this.setSlotHover(i, true));
             zone.on("pointerout", () => this.setSlotHover(i, false));
-            this.slotLayer.add([glow, ring, label, zone]);
-            this.slotViews.push({ glow, ring, label, zone, index: i, hovered: false });
+            this.slotLayer.add([glow, ring, zone]);
+            this.slotViews.push({ glow, ring, zone, index: i, hovered: false });
         }
     }
 
@@ -448,12 +501,26 @@ export default class StageScene extends Phaser.Scene {
      */
     layoutSlots() {
         const positions = this.slotPositions();
+        // 中央聚光燈獨奏位：大型發光五角星地毯
+        if (this.spotlightCarpet && positions[SPOTLIGHT_SLOT]) {
+            const sp = positions[SPOTLIGHT_SLOT];
+            this.spotlightCarpet.clear();
+            this.spotlightCarpet.setPosition(sp.x, sp.y + 30);
+            this.spotlightCarpet.fillStyle(0xffd166, 0.16);
+            this.spotlightCarpet.fillEllipse(0, 0, 150, 46);
+            this.spotlightCarpet.fillStyle(0xffd166, 1);
+            const pts = starPoints(38, 5, -Math.PI / 2);
+            this.spotlightCarpet.fillPoints(pts, true);
+            this.spotlightCarpet.lineStyle(3, 0x2d1e15, 0.85);
+            this.spotlightCarpet.strokePoints(pts, true);
+            this.spotlightCarpet.fillStyle(0xfff3b0, 0.9);
+            this.spotlightCarpet.fillCircle(0, 0, 8);
+        }
         for (let i = 0; i < this.slotViews.length; i++) {
             const view = this.slotViews[i];
             const p = positions[i];
             view.glow.setPosition(p.x, p.y + 26);
             view.ring.setPosition(p.x, p.y + 26);
-            view.label.setPosition(p.x, p.y + 26);
             view.zone.setPosition(p.x, p.y + 8);
             view.glow.clear();
             view.glow.fillStyle(0xffffff, view.hovered ? 0.3 : 0.14);
@@ -677,6 +744,104 @@ export default class StageScene extends Phaser.Scene {
     }
 
     /**
+     * 播放玩具擬聲（若 app 已建立音效庫）。
+     * @param {string} method
+     * @param {any} [arg]
+     * @returns {void}
+     */
+    playToySfx(method, arg) {
+        const app = typeof window !== "undefined" ? /** @type {any} */ (window).bandApp : null;
+        const sfx = app && app.toySfx ? app.toySfx : null;
+        if (!sfx || typeof sfx[method] !== "function") return;
+        try {
+            sfx[method](arg);
+        } catch {
+            // 音效失敗不影響遊戲
+        }
+    }
+
+    /**
+     * 在指定座標迸出柔和發光彩色氣泡。
+     * @param {number} x
+     * @param {number} y
+     * @returns {void}
+     */
+    /**
+     * 取出並清空「戳蛋加速」待辦秒數。
+     * @returns {number}
+     */
+    consumeEggBoost() {
+        const n = Number(this.eggBoostPending) || 0;
+        this.eggBoostPending = 0;
+        return n;
+    }
+
+    /**
+     * 更新孵蛋泡泡條件與進度。
+     * @param {any} targetInfo
+     * @param {any} worldState
+     * @returns {void}
+     */
+    updateBubble(targetInfo, worldState) {
+        if (!this.bubbleView || !this.bubbleView.active) return;
+        this.bubbleView.updateState(targetInfo, worldState);
+    }
+
+    /**
+     * 孵化演出：泡泡蛋裂開並噴出彩球。
+     * @param {() => void} [onDone]
+     * @returns {void}
+     */
+    hatchBubble(onDone) {
+        this.playToySfx("hatchFanfare");
+        if (!this.bubbleView || !this.bubbleView.active) {
+            if (typeof onDone === "function") onDone();
+            return;
+        }
+        this.bubbleView.playHatch(() => {
+            if (this.bubbleView && this.bubbleView.active) this.bubbleView.setVisible(false);
+            if (typeof onDone === "function") onDone();
+        });
+    }
+
+    burstBubbles(x, y) {
+        const colors = [0xffd166, 0xff7b72, 0x38bdf8, 0x4ade80, 0xc084fc];
+        for (let i = 0; i < 8; i++) {
+            const bubble = this.add.circle(x, y, Phaser.Math.FloatBetween(4, 9), colors[i % colors.length], 0.55).setDepth(35);
+            this.tweens.add({
+                targets: bubble,
+                x: x + Phaser.Math.Between(-60, 60),
+                y: y - Phaser.Math.Between(40, 110),
+                alpha: 0,
+                scale: 1.6,
+                duration: Phaser.Math.Between(600, 1000),
+                ease: "Cubic.easeOut",
+                onComplete: () => bubble.destroy()
+            });
+        }
+    }
+
+    /**
+     * 讓指定恐龍戴上帽子並寫入存檔。
+     * @param {string} dinoId
+     * @param {string|null} hatId
+     * @returns {void}
+     */
+    applyHat(dinoId, hatId) {
+        const puppet = this.puppets.find((p) => p && p.getData && p.getData("dinoId") === dinoId);
+        if (puppet) puppet.setHat(hatId);
+        const app = typeof window !== "undefined" ? /** @type {any} */ (window).bandApp : null;
+        if (app && app.save) {
+            if (!app.save.dinoHats || typeof app.save.dinoHats !== "object") app.save.dinoHats = {};
+            if (hatId) app.save.dinoHats[dinoId] = hatId;
+            else delete app.save.dinoHats[dinoId];
+            if (typeof app.persist === "function") app.persist();
+        }
+        this.playToySfx("hatPop");
+        this.emitEvent("hat-changed", { dinoId, hatId });
+    }
+
+    /**
      * 切換生態主題（平滑淡入淡出）。
      * @param {string} themeId
      * @returns {void}
@@ -754,24 +919,31 @@ export default class StageScene extends Phaser.Scene {
             }
             if (existing) existing.destroy();
             const positions = this.slotPositions();
-            // 手機版縮放 0.78，避免兩排席位互相遮擋
-            const puppetScale = this.scale.width < MOBILE_BREAKPOINT ? 0.78 : 1;
+            // 80% 大舞台：恐龍放大 1.25（手機 0.95）
+            const puppetScale = this.scale.width < MOBILE_BREAKPOINT ? 0.95 : 1.25;
             const puppet = new DinoPuppet(this, positions[i].x, positions[i].y, dino, { scale: puppetScale, interactive: true });
             puppet.setDepth(10 + i);
             puppet.setMood(state.status === "queued" ? "queued" : state.status === "active" ? "playing" : "idle");
             puppet.setAlpha(state.muted ? 0.45 : 1);
             puppet.setData("dinoId", dino.id);
             puppet.setData("slotIndex", i);
+            // 還原存檔中的變裝帽
+            const hats = (typeof window !== "undefined" && window.bandApp && window.bandApp.save && window.bandApp.save.dinoHats) || {};
+            if (hats[dino.id]) puppet.setHat(hats[dino.id]);
+            // 中央聚光燈位自動開啟獨奏聚光
+            if (i === SPOTLIGHT_SLOT) puppet.setSpotlight(true);
             if (typeof this.input.setDraggable === "function") {
                 this.input.setDraggable(puppet);
             }
             puppet.on("pointerdown", (pointer) => {
-                // 右鍵 → 移除席位；左鍵 → 靜音／獨奏
+                // 右鍵 → 移除席位；左鍵 → 戳一下咯咯笑（長按或拖出舞台才退場）
                 if (pointer && pointer.rightButtonDown && pointer.rightButtonDown()) {
                     this.emitEvent("slot-clear", i);
                     return;
                 }
-                this.emitEvent("slot-click", i);
+                puppet.pokeGiggle();
+                this.playToySfx("giggle");
+                this.emitEvent("slot-poke", i);
             });
             this.puppets[i] = puppet;
         }
@@ -886,6 +1058,7 @@ export default class StageScene extends Phaser.Scene {
         this.createGround();
         this.layoutSlots();
         this.layoutMeteorStar();
+        this.layoutBubbleView();
         this.drawProps();
         for (let i = 0; i < this.puppets.length; i++) {
             const puppet = this.puppets[i];

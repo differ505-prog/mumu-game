@@ -35,6 +35,9 @@
     --band-s-8: 32px;
 
     --band-touch: 44px;
+    --band-toy-size: 68px;
+    /* 學齡前玩具圓球：所有小孩會按的熱區 >= 68px */
+    --band-toy-size: 68px;
     --band-z-hud: 10;
     --band-z-overlay: 40;
     --band-z-toast: 60;
@@ -713,4 +716,438 @@ body.bar-mode .band-dock__list {
 
 body.bar-mode .band-dock__list::-webkit-scrollbar {
     display: none;
+}
+
+/* ============================================================
+   學齡前玩具介面（ToyDock / WorldToysBar / ParentGate / StickerBook）
+   零遊戲內文字：僅 SVG 圖示 + aria-label；零 backdrop-filter。
+   ============================================================ */
+
+/* ---------- 通用玩具圓球 ---------- */
+.toy-ball {
+    width: var(--band-toy-size, 68px);
+    height: var(--band-toy-size, 68px);
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    border-radius: var(--band-r-full);
+    border: 3px solid var(--band-ink);
+    background: #fff9ed;
+    box-shadow: 0 4px 0 rgba(45, 30, 21, 0.28), 0 8px 18px rgba(0, 0, 0, 0.18);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 120ms ease, box-shadow 160ms ease;
+}
+
+.toy-ball > svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.toy-ball:hover {
+    transform: translateY(-2px);
+}
+
+.toy-ball:active {
+    transform: scale(0.94);
+    box-shadow: 0 2px 0 rgba(45, 30, 21, 0.28);
+}
+
+.toy-ball:focus-visible {
+    outline: 4px solid var(--band-focus);
+    outline-offset: 3px;
+}
+
+.toy-ball--gold {
+    background: radial-gradient(circle at 35% 30%, #fff3b0, #ffd166 65%, #ff9f45);
+}
+
+.toy-ball--purple {
+    background: radial-gradient(circle at 35% 30%, #f3e8ff, #c084fc 70%, #a855f7);
+}
+
+.toy-ball--dino {
+    border-color: var(--role-color, var(--band-gold));
+    border-width: 5px;
+    background: radial-gradient(circle at 35% 30%, #ffffff, #fff3d6);
+}
+
+.toy-ball--hat {
+    background: radial-gradient(circle at 35% 30%, #ffffff, #ffe9c7);
+}
+
+.toy-ball--remove {
+    background: #fff9ed;
+}
+
+.toy-ball--dragging {
+    opacity: 0.6;
+    transform: scale(0.92);
+}
+
+/* ---------- ToyDock：底部單排大圓球托盤 ---------- */
+.toy-dock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 116px;
+    max-height: 116px;
+    display: flex;
+    align-items: center;
+    gap: var(--band-s-3);
+    padding: 10px var(--band-s-4) calc(10px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(to top, rgba(255, 249, 237, 0.97), rgba(255, 240, 215, 0.92));
+    border-top: 4px solid var(--band-ink);
+    border-radius: var(--band-r-lg) var(--band-r-lg) 0 0;
+    box-sizing: border-box;
+}
+
+.toy-dock__side {
+    display: flex;
+    align-items: center;
+    gap: var(--band-s-2);
+    flex: 0 0 auto;
+}
+
+.toy-dock__rail {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: var(--band-s-3);
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 6px var(--band-s-2);
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+.toy-dock__rail::-webkit-scrollbar {
+    display: none;
+}
+
+/* ---------- WorldToysBar：左上角世界玩具球 ---------- */
+.world-toys {
+    position: fixed;
+    top: calc(var(--band-s-3) + env(safe-area-inset-top, 0px));
+    left: var(--band-s-3);
+    display: flex;
+    gap: var(--band-s-2);
+    z-index: 30;
+}
+
+.world-toys .toy-ball {
+    width: 64px;
+    height: 64px;
+}
+
+/* ---------- ParentGate：右上角長按 3 秒家長鎖 ---------- */
+.parent-gate {
+    position: fixed;
+    top: calc(var(--band-s-3) + env(safe-area-inset-top, 0px));
+    right: var(--band-s-3);
+    z-index: 31;
+    width: 44px;
+    height: 44px;
+    padding: 6px;
+    border-radius: var(--band-r-full);
+    border: 2px solid rgba(45, 30, 21, 0.35);
+    background: rgba(255, 249, 237, 0.55);
+    opacity: 0.65;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.parent-gate:hover,
+.parent-gate:focus-visible {
+    opacity: 1;
+    outline: 3px solid var(--band-focus);
+    outline-offset: 2px;
+}
+
+.parent-gate > svg {
+    width: 30px;
+    height: 30px;
+}
+
+.parent-gate--shaking {
+    animation: parent-gate-shake 320ms ease;
+}
+
+@keyframes parent-gate-shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    50% { transform: translateX(4px); }
+    75% { transform: translateX(-3px); }
+}
+
+.parent-gate__progress {
+    position: absolute;
+    inset: -2px;
+    pointer-events: none;
+}
+
+/* 家長專區彈窗（唯一允許顯示文字的地方） */
+.parent-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5, 12, 30, 0.7);
+}
+
+.parent-modal__card {
+    width: min(560px, 94vw);
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: var(--band-s-5);
+    border-radius: var(--band-r-lg);
+    background: #fff9ed;
+    color: var(--band-ink);
+    border: 4px solid var(--band-ink);
+    display: flex;
+    flex-direction: column;
+    gap: var(--band-s-4);
+}
+
+.parent-modal__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--band-s-3);
+}
+
+.parent-modal__title {
+    margin: 0;
+    font-family: var(--band-font);
+    font-size: 20px;
+}
+
+.parent-modal__close {
+    min-width: 56px;
+    min-height: 56px;
+    border-radius: var(--band-r-full);
+    border: 3px solid var(--band-ink);
+    background: #ffd166;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.parent-modal__row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--band-s-1);
+    font-size: 14px;
+}
+
+.parent-modal__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--band-s-2);
+}
+
+.parent-modal__actions .band-btn {
+    background: #ffffff;
+    color: var(--band-ink);
+    border: 2px solid rgba(45, 30, 21, 0.3);
+    min-height: 48px;
+}
+
+.parent-modal__meta {
+    font-size: 12px;
+    color: rgba(45, 30, 21, 0.7);
+    margin: 0;
+}
+
+/* ---------- StickerBookModal：無字貼紙收集冊 ---------- */
+.sticker-book {
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5, 12, 30, 0.62);
+}
+
+.sticker-book__card {
+    position: relative;
+    width: min(880px, 94vw);
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: var(--band-s-6);
+    border-radius: 28px;
+    background: #fff9ed;
+    color: var(--band-ink);
+    border: 4px solid var(--band-ink);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.4);
+}
+
+.sticker-book__close {
+    position: absolute;
+    top: var(--band-s-3);
+    right: var(--band-s-3);
+    width: 64px;
+    height: 64px;
+    border-radius: var(--band-r-full);
+    border: 3px solid var(--band-ink);
+    background: #ff7b72;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sticker-book__close svg {
+    width: 32px;
+    height: 32px;
+}
+
+.sticker-book__progress {
+    display: flex;
+    align-items: center;
+    gap: var(--band-s-3);
+    padding-right: 76px;
+    margin-bottom: var(--band-s-4);
+}
+
+.sticker-book__progress .band-progress {
+    flex: 1;
+    height: 16px;
+    border: 2px solid var(--band-ink);
+    background: #ffe9c7;
+}
+
+.sticker-book__count {
+    font-family: var(--band-font);
+    font-size: 24px;
+    white-space: nowrap;
+}
+
+.sticker-book__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: var(--band-s-3);
+}
+
+.sticker-card {
+    min-height: 128px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: var(--band-s-2);
+    border-radius: 18px;
+    border: 3px solid rgba(45, 30, 21, 0.2);
+    background: #ffffff;
+    cursor: pointer;
+}
+
+.sticker-card--locked {
+    background: #fff3e2;
+    border-style: dashed;
+    cursor: default;
+}
+
+.sticker-card--pop {
+    animation: sticker-pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes sticker-pop {
+    0% { transform: scale(0.9); box-shadow: 0 0 0 rgba(255, 209, 102, 0); }
+    60% { transform: scale(1.06); box-shadow: 0 0 22px rgba(255, 209, 102, 0.9); }
+    100% { transform: scale(1); }
+}
+
+.sticker-card__art {
+    width: 64px;
+    height: 64px;
+}
+
+.sticker-card__badges {
+    display: flex;
+    gap: 4px;
+}
+
+.sticker-badge {
+    width: 26px;
+    height: 26px;
+    border-radius: var(--band-r-full);
+    border: 2px solid var(--band-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    background: #fff9ed;
+}
+
+.sticker-card__send {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--band-r-full);
+    border: 3px solid var(--band-ink);
+    background: #4ade80;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* ---------- 手把星星游標 ---------- */
+.gamepad-cursor {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: 46px;
+    height: 46px;
+    z-index: 90;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    filter: drop-shadow(0 0 10px rgba(255, 209, 102, 0.9));
+    transition: opacity 160ms ease;
+}
+
+/* ---------- 學齡前 RWD ---------- */
+@media (max-width: 640px) {
+    .toy-dock {
+        height: 106px;
+        max-height: 106px;
+        gap: var(--band-s-2);
+        padding: 8px var(--band-s-2);
+    }
+    .toy-dock__side {
+        gap: 6px;
+    }
+    .toy-ball {
+        width: 60px;
+        height: 60px;
+        padding: 8px;
+    }
+    .sticker-book__card {
+        padding: var(--band-s-4);
+    }
+    .sticker-book__grid {
+        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toy-ball,
+    .parent-gate--shaking,
+    .sticker-card--pop {
+        animation: none;
+        transition: none;
+    }
 }

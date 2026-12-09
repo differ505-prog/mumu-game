@@ -1,0 +1,152 @@
+/**
+ * `WorldToysBar` —— 左上角 3 顆無字世界玩具球。
+ *
+ * 匯出契約：`createWorldToysBar(rootEl, ctx)` → `{ render(), destroy() }`
+ *
+ * - 世界球：循環切換 3 種生態主題。
+ * - 天氣球：循環切換 3 種天氣。
+ * - 營地道具球：循環切換 4 種營地道具。
+ *
+ * 每顆球僅有 SVG 圖示與 `aria-label`，點一下即切換並播放彈跳音效。
+ */
+
+import { THEMES, WEATHERS, PROPS } from "../data/config.js";
+import { t } from "../i18n/i18n.js";
+import { toyWorldIcon, toyWeatherIcon, toyPropIcon } from "./toy-icons.js";
+
+/**
+ * 由清單中取得下一項 id（循環）。
+ * @param {string[]} ids
+ * @param {string} current
+ * @returns {string}
+ */
+function nextId(ids, current) {
+    const index = ids.indexOf(current);
+    return ids[(index + 1) % ids.length];
+}
+
+/**
+ * 建立世界玩具列。
+ *
+ * @param {HTMLElement} rootEl
+ * @param {any} ctx
+ * @returns {any}
+ */
+export function createWorldToysBar(rootEl, ctx) {
+    let destroyed = false;
+    /** @type {HTMLElement} */
+    let root;
+
+    /**
+     * 播放玩具音效。
+     * @param {string} name
+     * @param {any} [arg]
+     * @returns {void}
+     */
+    function playToySfx(name, arg) {
+        const sfx = ctx && ctx.toySfx ? ctx.toySfx : null;
+        if (!sfx || typeof sfx[name] !== "function") return;
+        try {
+            sfx[name](arg);
+        } catch {
+            // 音效失敗不影響遊戲
+        }
+    }
+
+    /**
+     * 套用世界狀態到舞台並寫回存檔。
+     * @param {"theme"|"weather"|"prop"} kind
+     * @param {string} id
+     * @returns {void}
+     */
+    function apply(kind, id) {
+        if (ctx && ctx.save) ctx.save[kind] = id;
+        const stage = ctx && ctx.game ? ctx.game.scene.getScene("StageScene") : null;
+        if (stage) {
+            if (kind === "theme" && typeof stage.setTheme === "function") stage.setTheme(id);
+            if (kind === "weather" && typeof stage.setWeather === "function") stage.setWeather(id);
+            if (kind === "prop" && typeof stage.setProp === "function") stage.setProp(id);
+        }
+        if (ctx && ctx.tracker) {
+            if (kind === "theme") ctx.tracker.recordTheme(id);
+            if (kind === "weather") ctx.tracker.recordWeather(id);
+            if (kind === "prop") ctx.tracker.recordProp(id);
+        }
+        if (ctx && typeof ctx.persist === "function") ctx.persist();
+    }
+
+    /**
+     * 建立一顆世界玩具球。
+     * @param {string} label
+     * @param {() => string} iconFn
+     * @param {() => void} onClick
+     * @returns {HTMLButtonElement}
+     */
+    function makeBall(label, iconFn, onClick) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "toy-ball toy-ball--world";
+        btn.setAttribute("aria-label", label);
+        btn.innerHTML = iconFn();
+        btn.addEventListener("click", () => {
+            try {
+                onClick();
+            } catch {
+                // 單一按鈕失敗不得中斷其他球
+            }
+        });
+        return btn;
+    }
+
+    /**
+     * 重建 3 顆球（圖示反映目前世界狀態）。
+     * @returns {void}
+     */
+    function render() {
+        if (destroyed || !root) return;
+        const save = ctx && ctx.save ? ctx.save : {};
+        const themeId = THEMES[save.theme] ? save.theme : "snow-night";
+        const weatherId = WEATHERS[save.weather] ? save.weather : "snow";
+        const propId = PROPS[save.prop] ? save.prop : "campfire";
+
+        root.innerHTML = "";
+        root.append(
+            makeBall(t("toy.world"), () => toyWorldIcon(themeId), () => {
+                const next = nextId(Object.keys(THEMES), themeId);
+                apply("theme", next);
+                playToySfx("boing");
+                render();
+            }),
+            makeBall(t("toy.weather"), () => toyWeatherIcon(weatherId), () => {
+                const next = nextId(Object.keys(WEATHERS), weatherId);
+                apply("weather", next);
+                playToySfx("propChime", next === "starfall" ? "sky" : "tree");
+                render();
+            }),
+            makeBall(t("toy.prop"), () => toyPropIcon(propId), () => {
+                const next = nextId(Object.keys(PROPS), propId);
+                apply("prop", next);
+                playToySfx("propChime", next === "campfire" ? "campfire" : next === "lantern" ? "lantern" : next === "dino-egg" ? "egg" : "tree");
+                render();
+            })
+        );
+    }
+
+    root = document.createElement("div");
+    root.className = "world-toys";
+    root.setAttribute("role", "toolbar");
+    root.setAttribute("aria-label", t("app.title"));
+    rootEl.append(root);
+    render();
+
+    return {
+        render,
+        /**
+         * @returns {void}
+         */
+        destroy: () => {
+            destroyed = true;
+            if (root && root.parentNode) root.parentNode.removeChild(root);
+        }
+    };
+}

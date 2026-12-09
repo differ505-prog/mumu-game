@@ -9,11 +9,14 @@
  */
 
 import { ROLE_COLORS, INK_COLOR } from "../data/config.js";
+import { getHatById } from "../data/hats.js";
 
 /** 眨眼間隔範圍（毫秒）。 */
 const BLINK_MIN = 2400;
 /** 眨眼間隔上限（毫秒）。 */
 const BLINK_MAX = 5000;
+/** 聚光燈模式的縮放倍率。 */
+const SPOTLIGHT_SCALE = 1.32;
 
 export default class DinoPuppet extends Phaser.GameObjects.Container {
     /**
@@ -54,6 +57,13 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         this.glowGfx = null;
         /** @type {any} */
         this.ringGfx = null;
+        /** @type {any} */
+        this.hatGfx = null;
+        /** @type {any} */
+        this.spotGfx = null;
+        /** @type {string|null} */
+        this.hatId = null;
+        this.spotlight = false;
         /** @type {any[]} */
         this.particles = [];
 
@@ -104,6 +114,14 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         this.instrumentGfx = scene.add.graphics();
         this.drawInstrument(this.instrumentGfx);
 
+        // 聚光燈光束（相對座標 0,0，位於恐龍後方）
+        this.spotGfx = scene.add.graphics();
+        this.spotGfx.setAlpha(0);
+
+        // 變裝帽層（頭頂上方，相對座標 0,0）
+        this.hatGfx = scene.add.graphics();
+        this.drawHat();
+
         // 排隊倒數光環
         this.ringGfx = scene.add.graphics();
         this.ringGfx.lineStyle(3, this.roleColor, 0.9);
@@ -111,7 +129,7 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         this.ringGfx.setAlpha(0);
 
         // 組裝（全部相對座標）
-        this.add([this.shadow, this.glowGfx, this.bodyGfx, this.headGfx, this.eyeL, this.eyeR, this.eyeHighlights, this.cheekL, this.cheekR, this.instrumentGfx, this.ringGfx]);
+        this.add([this.shadow, this.spotGfx, this.glowGfx, this.bodyGfx, this.headGfx, this.eyeL, this.eyeR, this.eyeHighlights, this.cheekL, this.cheekR, this.instrumentGfx, this.hatGfx, this.ringGfx]);
 
         if (this.interactive) {
             this.setSize(72, 88);
@@ -358,6 +376,24 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
      */
     onBeat(step) {
         if (!this.active || this.mood !== "playing") return;
+        if (this.spotlight) {
+            // 聚光燈狂歡舞：左右搖擺 + 彈跳
+            const dir = step % 2 === 0 ? 1 : -1;
+            this.scene.tweens.killTweensOf(this);
+            this.scene.tweens.add({
+                targets: this,
+                angle: 8 * dir,
+                scaleX: this.baseScale * SPOTLIGHT_SCALE * 1.05,
+                scaleY: this.baseScale * SPOTLIGHT_SCALE * 0.95,
+                duration: 130,
+                yoyo: true,
+                ease: "Sine.easeOut",
+                onComplete: () => {
+                    if (this.active) this.setAngle(0);
+                }
+            });
+            return;
+        }
         const strength = step % 4 === 0 ? 0.16 : 0.09;
         this.scene.tweens.killTweensOf(this);
         this.scene.tweens.add({
@@ -483,10 +519,189 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
     }
 
     /**
+     * 戴上／換掉帽子（`null` 為摘帽）。
+     * @param {string|null} hatId
      * @returns {void}
      */
-    destroy() {
-        if (this.blinkTimer) {
+    setHat(hatId) {
+        this.hatId = typeof hatId === "string" && getHatById(hatId) ? hatId : null;
+        this.drawHat();
+        if (!this.active || !this.hatGfx) return;
+        this.hatGfx.setAlpha(1);
+        this.scene.tweens.add({
+            targets: this.hatGfx,
+            scaleX: { from: 0.4, to: 1 },
+            scaleY: { from: 0.4, to: 1 },
+            duration: 220,
+            ease: "Back.easeOut"
+        });
+    }
+
+    /**
+     * 繪製帽子造型（相對座標 0,0，頭頂上方）。
+     * @returns {void}
+     */
+    drawHat() {
+        const g = this.hatGfx;
+        if (!g) return;
+        g.clear();
+        const hat = this.hatId ? getHatById(this.hatId) : null;
+        if (!hat) return;
+        g.lineStyle(3, INK_COLOR, 1);
+        const top = -58;
+        if (hat.id === "crown") {
+            g.fillStyle(hat.primary, 1);
+            g.fillPoints([
+                { x: -16, y: top + 14 }, { x: -16, y: top - 6 }, { x: -8, y: top + 4 },
+                { x: 0, y: top - 12 }, { x: 8, y: top + 4 }, { x: 16, y: top - 6 }, { x: 16, y: top + 14 }
+            ], true);
+            g.strokePoints([
+                { x: -16, y: top + 14 }, { x: -16, y: top - 6 }, { x: -8, y: top + 4 },
+                { x: 0, y: top - 12 }, { x: 8, y: top + 4 }, { x: 16, y: top - 6 }, { x: 16, y: top + 14 }
+            ], true);
+            g.fillStyle(hat.accent, 1);
+            g.fillCircle(0, top + 8, 3);
+        } else if (hat.id === "party") {
+            g.fillStyle(hat.primary, 1);
+            g.fillTriangle(-14, top + 14, 14, top + 14, 0, top - 16);
+            g.strokeTriangle(-14, top + 14, 14, top + 14, 0, top - 16);
+            g.fillStyle(hat.accent, 1);
+            g.fillCircle(0, top - 16, 5);
+            g.fillCircle(-4, top + 4, 2.5);
+        } else if (hat.id === "star-band") {
+            g.lineStyle(5, hat.primary, 1);
+            g.beginPath();
+            g.arc(0, top + 20, 18, Math.PI, Math.PI * 2, false);
+            g.strokePath();
+            g.fillStyle(hat.accent, 1);
+            g.fillPoints([
+                { x: 0, y: top - 6 }, { x: 3, y: top + 1 }, { x: 10, y: top + 2 },
+                { x: 5, y: top + 7 }, { x: 6, y: top + 14 }, { x: 0, y: top + 10 },
+                { x: -6, y: top + 14 }, { x: -5, y: top + 7 }, { x: -10, y: top + 2 }, { x: -3, y: top + 1 }
+            ], true);
+        } else if (hat.id === "sunglasses") {
+            // 墨鏡戴在眼睛高度
+            g.fillStyle(hat.primary, 0.94);
+            g.fillRoundedRect(-20, -40, 16, 11, 4);
+            g.fillRoundedRect(4, -40, 16, 11, 4);
+            g.fillRect(-4, -38, 8, 4);
+            g.fillStyle(hat.accent, 0.55);
+            g.fillRect(-17, -38, 5, 3);
+            g.fillRect(7, -38, 5, 3);
+        } else if (hat.id === "santa") {
+            g.fillStyle(hat.primary, 1);
+            g.fillTriangle(-16, top + 16, 16, top + 16, -4, top - 18);
+            g.strokeTriangle(-16, top + 16, 16, top + 16, -4, top - 18);
+            g.fillStyle(hat.accent, 1);
+            g.fillCircle(-4, top - 18, 5);
+            g.fillRect(-16, top + 12, 32, 7);
+        } else {
+            // flower
+            g.fillStyle(hat.accent, 1);
+            g.fillRect(-2, top + 6, 4, 14);
+            g.fillStyle(hat.primary, 1);
+            for (let i = 0; i < 5; i++) {
+                const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+                g.fillCircle(Math.cos(a) * 7, top + Math.sin(a) * 7, 5);
+            }
+            g.fillStyle(0xffd166, 1);
+            g.fillCircle(0, top, 4);
+        }
+    }
+
+    /**
+     * 開啟／關閉聚光燈獨奏模式。
+     * @param {boolean} enabled
+     * @returns {void}
+     */
+    setSpotlight(enabled) {
+        this.spotlight = enabled === true;
+        if (!this.active) return;
+        if (this.spotlight) {
+            this.spotGfx.clear();
+            this.spotGfx.fillStyle(0xffd166, 0.22);
+            this.spotGfx.fillTriangle(-70, 120, 70, 120, 0, -80);
+            this.spotGfx.fillStyle(0xfff3b0, 0.16);
+            this.spotGfx.fillTriangle(-34, 120, 34, 120, 0, -60);
+            this.spotGfx.setAlpha(0);
+            this.scene.tweens.add({ targets: this.spotGfx, alpha: 1, duration: 320, ease: "Sine.easeOut" });
+            this.scene.tweens.add({
+                targets: this,
+                scaleX: this.baseScale * SPOTLIGHT_SCALE,
+                scaleY: this.baseScale * SPOTLIGHT_SCALE,
+                duration: 320,
+                ease: "Back.easeOut"
+            });
+        } else {
+            this.scene.tweens.add({
+                targets: this.spotGfx,
+                alpha: 0,
+                duration: 240,
+                ease: "Sine.easeIn",
+                onComplete: () => {
+                    if (this.spotGfx && this.active) this.spotGfx.clear();
+                }
+            });
+            this.scene.tweens.add({
+                targets: this,
+                scaleX: this.baseScale,
+                scaleY: this.baseScale,
+                angle: 0,
+                duration: 280,
+                ease: "Sine.easeOut"
+            });
+        }
+    }
+
+    /**
+     * 戳一下 → Q 彈跳躍、腮紅發亮、噴出彩色音符泡泡。
+     * @returns {void}
+     */
+    pokeGiggle() {
+        if (!this.active) return;
+        const s = this.baseScale;
+        this.scene.tweens.add({
+            targets: this,
+            y: this.y - 18,
+            scaleX: s * 1.08,
+            scaleY: s * 0.92,
+            duration: 130,
+            yoyo: true,
+            ease: "Quad.easeOut"
+        });
+        this.scene.tweens.add({
+            targets: [this.cheekL, this.cheekR],
+            alpha: { from: 0.5, to: 1 },
+            duration: 160,
+            yoyo: true,
+            repeat: 1
+        });
+        const colors = [0xffd166, 0xff7b72, 0x38bdf8, 0x4ade80, 0xc084fc];
+        const count = Phaser.Math.Between(4, 6);
+        for (let i = 0; i < count; i++) {
+            const note = this.scene.add.circle(0, -40, Phaser.Math.FloatBetween(3, 5), colors[i % colors.length], 0.85);
+            this.add(note);
+            this.particles.push(note);
+            this.scene.tweens.add({
+                targets: note,
+                x: Phaser.Math.Between(-40, 40),
+                y: -90 - Phaser.Math.Between(0, 50),
+                alpha: 0,
+                duration: Phaser.Math.Between(600, 950),
+                ease: "Cubic.easeOut",
+                onComplete: () => {
+                    if (note.active) note.destroy();
+                    const idx = this.particles.indexOf(note);
+                    if (idx >= 0) this.particles.splice(idx, 1);
+                }
+            });
+        }
+    }
+
+    /**
+     * @returns {void}
+     */
+    destroy() {        if (this.blinkTimer) {
             this.blinkTimer.remove();
             this.blinkTimer = null;
         }

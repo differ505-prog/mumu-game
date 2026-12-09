@@ -1,0 +1,381 @@
+/**
+ * 「看圖孵蛋」視覺泡泡系統（`EggBubbleView`）。
+ *
+ * 取代成人版文字食譜：在舞台左側草地／雪地擺一顆會呼吸微晃的發光大恐龍蛋，
+ * 上方浮出 2–3 顆純圖案條件泡泡（生態圖／道具圖／樂器聲部圖）。
+ * 達成的條件泡泡立刻亮起暖金色並加上綠色打勾；全部達成後蛋加速搖晃與發光。
+ *
+ * 匯出契約：
+ * `updateState(targetInfo, worldState)`、`wobble()`、`playHatch(onDone)`、`destroy()`。
+ *
+ * 設計鐵律：所有子元件一律使用相對座標 `(0, 0)`；零文字。
+ */
+
+import { ROLE_COLORS, INK_COLOR } from "../data/config.js";
+import { getDinoById } from "../data/dinos.js";
+
+/** 條件泡泡直徑（px）。 */
+const BUBBLE_SIZE = 44;
+
+/** 泡泡間距（px）。 */
+const BUBBLE_GAP = 52;
+
+/** 生態圖示顏色。 */
+const THEME_STYLE = {
+    "snow-night": { color: 0xbfe3ff, shape: "snowflake" },
+    "dino-valley": { color: 0x6fbf73, shape: "tree" },
+    "crystal-bay": { color: 0xbae6fd, shape: "crystal" }
+};
+
+/** 道具圖示顏色。 */
+const PROP_STYLE = {
+    campfire: { color: 0xff9f45, shape: "flame" },
+    "star-tree": { color: 0xfff3b0, shape: "starTree" },
+    "dino-egg": { color: 0xfff0c2, shape: "egg" },
+    lantern: { color: 0xffd166, shape: "lantern" }
+};
+
+/** 天氣圖示顏色。 */
+const WEATHER_STYLE = {
+    snow: { color: 0xffffff, shape: "snowflake" },
+    aurora: { color: 0x7dd3fc, shape: "wave" },
+    starfall: { color: 0xfff3b0, shape: "comet" }
+};
+
+export default class EggBubbleView extends Phaser.GameObjects.Container {
+    /**
+     * @param {any} scene
+     * @param {number} x
+     * @param {number} y
+     * @param {{ onPoke?: () => void }} [options]
+     */
+    constructor(scene, x, y, options) {
+        super(scene, x, y);
+        /** @type {any} */
+        this.eggGfx = scene.add.graphics();
+        /** @type {any} */
+        this.eggGlow = scene.add.circle(0, 0, 34, 0xfff3b0, 0.2);
+        /** @type {any} */
+        this.ringGfx = scene.add.graphics();
+        /** @type {any[]} */
+        this.bubbles = [];
+        /** @type {any} */
+        this.bubbleGfx = scene.add.graphics();
+        /** @type {any} */
+        this.checkGfx = scene.add.graphics();
+        /** @type {string|null} */
+        this.targetId = null;
+        this.progress = 0;
+        this.lastDrawn = -1;
+        this.conditions = [];
+        this.hatching = false;
+        /** @type {(() => void)|null} */
+        this.onPoke = options && typeof options.onPoke === "function" ? options.onPoke : null;
+
+        this.add([this.eggGlow, this.eggGfx, this.ringGfx, this.bubbleGfx, this.checkGfx]);
+        this.setSize(76, 76);
+        this.setInteractive({ useHandCursor: true });
+        this.on("pointerdown", () => {
+            this.wobble();
+            if (this.onPoke) this.onPoke();
+        });
+        scene.add.existing(this);
+
+        this.drawEgg();
+        scene.tweens.add({
+            targets: this,
+            scaleX: { from: 1, to: 1.04 },
+            scaleY: { from: 1, to: 0.96 },
+            duration: 1400,
+            yoyo: true,
+            repeat: -1,
+            ease: "Sine.easeInOut"
+        });
+        this.setAlpha(0);
+        scene.tweens.add({ targets: this, alpha: 1, duration: 320 });
+    }
+
+    /**
+     * 依引誘目標與世界狀態更新泡泡條件。
+     * @param {any} targetInfo `{ dinoId, progress, required, seconds }` 或 null
+     * @param {any} worldState `{ theme, weather, prop, activeRoles, activeCount }`
+     * @returns {void}
+     */
+    updateState(targetInfo, worldState) {
+        if (!targetInfo || !targetInfo.dinoId) {
+            this.setVisible(false);
+            this.targetId = null;
+            this.progress = 0;
+            return;
+        }
+        this.setVisible(true);
+        const dino = getDinoById(targetInfo.dinoId);
+        const recipe = dino && dino.recipe ? dino.recipe : null;
+        if (!recipe) {
+            this.setVisible(false);
+            return;
+        }
+        this.targetId = targetInfo.dinoId;
+        this.progress = Math.min(1, Number(targetInfo.progress) || 0);
+
+        const state = worldState || {};
+        /** @type {Array<{ icon: string, done: boolean }>} */
+        const conditions = [];
+        if (recipe.theme) conditions.push({ icon: "theme:" + recipe.theme, done: state.theme === recipe.theme });
+        if (recipe.weather) conditions.push({ icon: "weather:" + recipe.weather, done: state.weather === recipe.weather });
+        if (recipe.prop) conditions.push({ icon: "prop:" + recipe.prop, done: state.prop === recipe.prop });
+        const roles = Array.isArray(recipe.requiredRoles) ? recipe.requiredRoles : [];
+        const activeRoles = Array.isArray(state.activeRoles) ? state.activeRoles : [];
+        for (const role of roles) {
+            if (conditions.length >= 3) break;
+            conditions.push({ icon: "role:" + role, done: activeRoles.includes(role) });
+        }
+        this.conditions = conditions.slice(0, 3);
+
+        // 節流重繪：進度變化 >= 1% 才重建矢量
+        if (Math.abs(this.progress - this.lastDrawn) < 0.01) {
+            this.drawBubbles();
+            return;
+        }
+        this.lastDrawn = this.progress;
+        this.drawBubbles();
+        this.drawRing();
+    }
+
+    /**
+     * 繪製蛋本體。
+     * @returns {void}
+     */
+    drawEgg() {
+        const g = this.eggGfx;
+        g.clear();
+        g.lineStyle(3, INK_COLOR, 1);
+        g.fillStyle(0xfff0c2, 1);
+        g.fillEllipse(0, 0, 44, 56);
+        g.strokeEllipse(0, 0, 44, 56);
+        g.fillStyle(0xffd166, 1);
+        g.fillCircle(-6, -4, 3);
+        g.fillCircle(8, 8, 2.5);
+        g.fillCircle(-2, 16, 2);
+        g.lineStyle(2, INK_COLOR, 0.5);
+        g.strokeEllipse(0, 0, 44, 56);
+    }
+
+    /**
+     * 繪製進度環（1% 節流）。
+     * @returns {void}
+     */
+    drawRing() {
+        const g = this.ringGfx;
+        g.clear();
+        g.lineStyle(5, 0x2d1e15, 0.22);
+        g.strokeEllipse(0, 0, 60, 72);
+        if (this.progress <= 0) return;
+        g.lineStyle(5, 0xffd166, 1);
+        g.beginPath();
+        g.arc(0, 0, 32, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.progress, false);
+        g.strokePath();
+    }
+
+    /**
+     * 繪製條件泡泡與打勾。
+     * @returns {void}
+     */
+    drawBubbles() {
+        const g = this.bubbleGfx;
+        const c = this.checkGfx;
+        g.clear();
+        c.clear();
+        const count = this.conditions.length;
+        const startX = -((count - 1) * BUBBLE_GAP) / 2;
+        for (let i = 0; i < count; i++) {
+            const cond = this.conditions[i];
+            const bx = startX + i * BUBBLE_GAP;
+            const by = -78;
+            g.fillStyle(cond.done ? 0xffd166 : 0xfff9ed, cond.done ? 0.95 : 0.9);
+            g.fillCircle(bx, by, BUBBLE_SIZE / 2);
+            g.lineStyle(3, INK_COLOR, cond.done ? 1 : 0.6);
+            g.strokeCircle(bx, by, BUBBLE_SIZE / 2);
+            this.drawIcon(g, cond.icon, bx, by);
+            if (cond.done) {
+                c.fillStyle(0x4ade80, 1);
+                c.fillCircle(bx + 15, by + 15, 9);
+                c.lineStyle(3, 0xffffff, 1);
+                c.beginPath();
+                c.moveTo(bx + 11, by + 15);
+                c.lineTo(bx + 14, by + 18);
+                c.lineTo(bx + 19, by + 11);
+                c.strokePath();
+            }
+        }
+    }
+
+    /**
+     * 繪製單一純圖案圖示。
+     * @param {any} g
+     * @param {string} icon `theme:...` / `weather:...` / `prop:...` / `role:...`
+     * @param {number} cx
+     * @param {number} cy
+     * @returns {void}
+     */
+    drawIcon(g, icon, cx, cy) {
+        const [kind, id] = icon.split(":");
+        if (kind === "theme") {
+            const style = THEME_STYLE[id] || THEME_STYLE["snow-night"];
+            this.drawShape(g, style.shape, cx, cy, style.color);
+            return;
+        }
+        if (kind === "weather") {
+            const style = WEATHER_STYLE[id] || WEATHER_STYLE.snow;
+            this.drawShape(g, style.shape, cx, cy, style.color);
+            return;
+        }
+        if (kind === "prop") {
+            const style = PROP_STYLE[id] || PROP_STYLE.campfire;
+            this.drawShape(g, style.shape, cx, cy, style.color);
+            return;
+        }
+        // role：樂器聲部圖示
+        const color = ROLE_COLORS[id] || ROLE_COLORS.melody;
+        const shape = id === "beat" ? "drum" : id === "bass" ? "bass" : id === "harmony" ? "harp" : id === "sparkle" ? "bell" : "marimba";
+        this.drawShape(g, shape, cx, cy, color);
+    }
+
+    /**
+     * 繪製基本圖形（純 Phaser Graphics）。
+     * @param {any} g
+     * @param {string} shape
+     * @param {number} cx
+     * @param {number} cy
+     * @param {number} color
+     * @returns {void}
+     */
+    drawShape(g, shape, cx, cy, color) {
+        g.lineStyle(2, INK_COLOR, 0.85);
+        g.fillStyle(color, 1);
+        if (shape === "snowflake") {
+            for (let i = 0; i < 6; i++) {
+                const a = (i / 6) * Math.PI * 2;
+                g.lineBetween(cx, cy, cx + Math.cos(a) * 12, cy + Math.sin(a) * 12);
+            }
+            g.fillCircle(cx, cy, 3);
+        } else if (shape === "tree") {
+            g.fillTriangle(cx - 11, cy + 10, cx + 11, cy + 10, cx, cy - 13);
+            g.fillRect(cx - 2, cy + 8, 4, 6);
+        } else if (shape === "crystal") {
+            g.fillTriangle(cx - 8, cy + 11, cx - 3, cy - 12, cx + 3, cy + 11);
+            g.fillTriangle(cx + 1, cy + 11, cx + 7, cy - 6, cx + 11, cy + 11);
+        } else if (shape === "flame") {
+            g.fillTriangle(cx - 9, cy + 10, cx + 9, cy + 10, cx, cy - 14);
+            g.fillStyle(0xffd166, 1);
+            g.fillTriangle(cx - 5, cy + 10, cx + 5, cy + 10, cx, cy - 4);
+        } else if (shape === "starTree") {
+            g.fillTriangle(cx - 9, cy + 11, cx + 9, cy + 11, cx, cy - 6);
+            g.fillStyle(0xfff3b0, 1);
+            g.fillCircle(cx, cy - 8, 4);
+        } else if (shape === "egg") {
+            g.fillEllipse(cx, cy, 20, 26);
+            g.fillStyle(0xffd166, 1);
+            g.fillCircle(cx, cy, 3);
+        } else if (shape === "lantern") {
+            g.fillRoundedRect(cx - 8, cy - 10, 16, 20, 5);
+            g.fillStyle(0xfff3b0, 1);
+            g.fillRect(cx - 4, cy - 6, 8, 12);
+        } else if (shape === "wave") {
+            g.lineStyle(3, color, 1);
+            g.beginPath();
+            g.moveTo(cx - 12, cy);
+            g.lineTo(cx - 4, cy - 8);
+            g.lineTo(cx + 4, cy);
+            g.lineTo(cx + 12, cy - 8);
+            g.strokePath();
+        } else if (shape === "comet") {
+            g.fillCircle(cx + 4, cy - 4, 4);
+            g.lineStyle(2, color, 0.85);
+            g.lineBetween(cx + 1, cy - 1, cx - 11, cy + 11);
+        } else if (shape === "drum") {
+            g.fillEllipse(cx, cy, 24, 12);
+            g.fillRect(cx - 12, cy, 24, 10);
+            g.fillStyle(0xfffaf0, 1);
+            g.fillEllipse(cx, cy, 24, 12);
+        } else if (shape === "bass") {
+            g.fillCircle(cx - 2, cy + 4, 8);
+            g.fillRect(cx + 2, cy - 12, 3, 16);
+        } else if (shape === "harp") {
+            g.lineStyle(3, color, 1);
+            g.lineBetween(cx - 8, cy + 10, cx - 8, cy - 10);
+            g.lineBetween(cx - 8, cy + 10, cx + 9, cy + 6);
+            for (let i = 1; i <= 3; i++) g.lineBetween(cx - 8 + i * 4, cy - 10 + i * 2, cx - 8 + i * 3, cy + 10 - i);
+        } else if (shape === "bell") {
+            g.fillTriangle(cx - 8, cy + 8, cx + 8, cy + 8, cx, cy - 10);
+            g.fillCircle(cx, cy + 10, 3);
+        } else {
+            // marimba
+            for (let i = 0; i < 4; i++) {
+                g.fillRect(cx - 12 + i * 7, cy - 6 + (i % 2) * 2, 5, 14 + (i % 2) * 2);
+            }
+        }
+    }
+
+    /**
+     * 戳一下 → 搖晃。
+     * @returns {void}
+     */
+    wobble() {
+        if (!this.active) return;
+        this.scene.tweens.add({
+            targets: this,
+            angle: { from: -8, to: 8 },
+            duration: 90,
+            yoyo: true,
+            repeat: 2,
+            ease: "Sine.easeInOut",
+            onComplete: () => this.setAngle(0)
+        });
+    }
+
+    /**
+     * 孵化演出：蛋裂開、噴出彩色氣球。
+     * @param {() => void} [onDone]
+     * @returns {void}
+     */
+    playHatch(onDone) {
+        if (this.hatching) return;
+        this.hatching = true;
+        const scene = this.scene;
+        scene.tweens.add({
+            targets: this,
+            scaleX: 1.18,
+            scaleY: 1.18,
+            duration: 160,
+            yoyo: true,
+            repeat: 2,
+            ease: "Quad.easeOut",
+            onComplete: () => {
+                for (let i = 0; i < 12; i++) {
+                    const balloon = scene.add.circle(this.x, this.y, Phaser.Math.FloatBetween(5, 10), [0xffd166, 0xff7b72, 0x38bdf8, 0x4ade80, 0xc084fc][i % 5], 0.9).setDepth(45);
+                    scene.tweens.add({
+                        targets: balloon,
+                        x: this.x + Phaser.Math.Between(-90, 90),
+                        y: this.y - Phaser.Math.Between(60, 160),
+                        alpha: 0,
+                        duration: Phaser.Math.Between(700, 1200),
+                        ease: "Cubic.easeOut",
+                        onComplete: () => balloon.destroy()
+                    });
+                }
+                this.hatching = false;
+                if (typeof onDone === "function") onDone();
+            }
+        });
+    }
+
+    /**
+     * @returns {void}
+     */
+    destroy() {
+        if (this.scene) this.scene.tweens.killTweensOf(this);
+        this.bubbles.length = 0;
+        super.destroy();
+    }
+}

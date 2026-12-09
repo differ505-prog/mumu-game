@@ -18,6 +18,8 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { DINOS, getDefaultUnlockedIds } from "../src/band/data/dinos.js";
+import { HATS } from "../src/band/data/hats.js";
+import { createToySfx } from "../src/band/audio/toy-sfx.js";
 import { THEMES, WEATHERS, PROPS, STAGE_SLOTS } from "../src/band/data/config.js";
 import { ACHIEVEMENTS } from "../src/band/data/achievements.js";
 import { createDefaultSave, loadSave, writeSave, encodeBandCode, decodeBandCode, STORAGE_KEY } from "../src/band/state/save-manager.js";
@@ -282,6 +284,19 @@ const locales = loadLocales();
         const missing = entries.filter((rel) => !existsSync(join(root, rel.replace(/^\.\//, ""))));
         check(missing.length === 0, "紅線7b：PRECACHE 全部檔案存在（0 缺檔）", `缺 ${missing.length}：${missing.slice(0, 5).join(", ")}`);
     }
+    check(/CACHE_NAME\s*=\s*"mumu-toybox-v1"/.test(swText), "紅線7c：service-worker 快取版本 mumu-toybox-v1");
+}
+
+// ── 紅線 8：學齡前玩具系統（變裝帽、擬聲庫、零 blur） ──
+{
+    check(HATS.length === 6, "紅線8a：變裝帽總數 6 款", `實際 ${HATS.length}`);
+    const sfx = createToySfx(null, null);
+    check(
+        typeof sfx.giggle === "function" && typeof sfx.hatPop === "function" && typeof sfx.hatchFanfare === "function",
+        "紅線8b：toy-sfx 擬聲庫匯出完整"
+    );
+    const bandCss = readFileSync(join(root, "src", "styles", "band.css"), "utf8");
+    check(!/backdrop-filter\s*:/.test(bandCss), "紅線8c：band.css 零 backdrop-filter");
 }
 
 // ── 輸出報告 ──

@@ -7,6 +7,7 @@
 
 import { BPM_DEFAULT, STAGE_SLOTS, THEMES, WEATHERS, PROPS, clampBpm } from "../data/config.js";
 import { DINOS, getDefaultUnlockedIds } from "../data/dinos.js";
+import { HATS } from "../data/hats.js";
 
 /** 存檔鍵名（localStorage）。 */
 export const STORAGE_KEY = "mumu_band_save_v1";
@@ -22,6 +23,8 @@ const VALID_WEATHERS = Object.keys(WEATHERS);
 const VALID_PROPS = Object.keys(PROPS);
 /** 全部合法恐龍 id 集合。 */
 const VALID_DINO_IDS = new Set(DINOS.map((d) => d.id));
+/** 全部合法帽子 id 集合。 */
+const VALID_HAT_IDS = new Set(HATS.map((h) => h.id));
 
 /**
  * 建立預設存檔物件。
@@ -43,7 +46,8 @@ export function createDefaultSave() {
         starCatchBestCombo: 0,
         achievements: [],
         volumes: { master: 0.8, music: 0.85, fire: 0.5, snow: 0.4, rain: 0.35 },
-        barMode: false
+        barMode: false,
+        dinoHats: {}
     };
 }
 
@@ -116,6 +120,17 @@ function sanitizeSave(raw) {
         return Math.min(1, Math.max(0, n));
     };
 
+    // 變裝帽：只保留合法恐龍 id 與合法帽子 id 的配對
+    /** @type {Record<string, string>} */
+    const dinoHats = {};
+    if (raw.dinoHats && typeof raw.dinoHats === "object" && !Array.isArray(raw.dinoHats)) {
+        for (const [dinoId, hatId] of Object.entries(raw.dinoHats)) {
+            if (VALID_DINO_IDS.has(dinoId) && typeof hatId === "string" && VALID_HAT_IDS.has(hatId)) {
+                dinoHats[dinoId] = hatId;
+            }
+        }
+    }
+
     return {
         version: 1,
         locale: typeof raw.locale === "string" ? raw.locale : base.locale,
@@ -137,7 +152,8 @@ function sanitizeSave(raw) {
             snow: vol(rv.snow, base.volumes.snow),
             rain: vol(rv.rain, base.volumes.rain)
         },
-        barMode: raw.barMode === true
+        barMode: raw.barMode === true,
+        dinoHats
     };
 }
 
