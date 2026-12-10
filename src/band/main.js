@@ -244,6 +244,12 @@ function createBandApp() {
             stage.setProp(app.save.prop);
         }
         app.syncSlots();
+        try {
+            if (typeof localStorage !== "undefined") localStorage.removeItem("mumu_toybox_onboarded_v1");
+            if (stage && typeof stage.showOnboardingHand === "function") stage.showOnboardingHand();
+        } catch {
+            // 忽略
+        }
         if (app.dock) app.dock.render();
         if (app.worldToys) app.worldToys.render();
         if (app.stickerBook) app.stickerBook.render();
@@ -402,12 +408,14 @@ function bootstrap() {
         buildUi();
     }
 
-    // 首次互動解鎖音訊並立即開奏（4 歲小孩一碰畫面就有音樂！）
+    // 首次互動解鎖音訊並立即開奏（4 歲小孩一碰畫面就有音樂！延遲重繪托盤避免 pointerdown 吞掉首次 click）
     const unlockOnce = () => {
         app.mixer.unlock().catch(() => {});
         if (!app.mixer.isPlaying()) {
             app.mixer.start();
-            if (app.dock) app.dock.render();
+            setTimeout(() => {
+                if (app.dock) app.dock.render();
+            }, 0);
         }
     };
     window.addEventListener("pointerdown", unlockOnce, { once: true });

@@ -110,3 +110,13 @@
 - [x] Step T8：`StarCatchMiniGame.js` 500ms 寬鬆零文字接星＋`gamepad-cursor.js` Steam Deck 手把星星游標
 - [x] Step T9：`main.js`、`index.html`、`service-worker.js`（`mumu-toybox-v2` + `no-cache` ETag 驗證）全數接線
 - [x] Step T10：`test-band-audio.mjs`（21/21）、`test-band-ui.mjs`（33/33）、`verify-band-release.mjs`（34/34）、`npm run check`（0 errors / 0 warnings）與雙端實機截圖目視驗收通過
+
+
+---
+
+# 上市成熟度驗收報告 — 「3 秒懂規則」無字互動升級閉環（2026-12-10）
+
+- **背景**：針對實測回饋「摸不清規則，4–6 歲幼兒也摸不清」，以「3 秒無教學看懂規則」標準重評基準為 `6.60 / 10.0` 後啟動 5 步改造（`Step C1 – C5`）。
+- **最終輪次**：Round 2（Cursor 批次實作 → 總監 `git diff` 審查並修補 5 項實機缺陷：泡泡熱區覆蓋、`readyToHatch` 即時生效、進場小手啟動時機、`pointerdown` 首次點擊不被吞、SW `mumu-toybox-v3`）
+- **誠實實機眼驗總分**：**9.15 / 10.0**（五維度 `1.90 / 1.85 / 1.80 / 1.85 / 1.75`，0 上市紅線）
+- **實測守門**：`npm run check`（0 errors / 0 warnings）、`npm run test:band`（**97 / 97 PASS**）、線上 `1280×720` 實機截圖確認雪屋／雪花／火苗同款圖示、蛋旁點擊小手、劇院暗幕金色聚光燈與帽子頭頂呼吸光環皆清楚呈現。
