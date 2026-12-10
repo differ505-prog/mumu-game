@@ -91,6 +91,8 @@ const { createToySfx } = await import("../src/band/audio/toy-sfx.js");
 const { initI18n } = await import("../src/band/i18n/i18n.js");
 const { createDefaultSave } = await import("../src/band/state/save-manager.js");
 const { GOOD_MS, PERFECT_MS } = await import("../src/band/systems/StarCatchMiniGame.js");
+const { createRecipeLure } = await import("../src/band/systems/recipe-lure.js");
+const { DINOS } = await import("../src/band/data/dinos.js");
 
 initI18n("zh-TW");
 
@@ -251,7 +253,56 @@ process.stdout.write("\n[7] 桌角窄條滑鼠穿透與 IPC 契約\n");
     assert(unused.length === 0, "main.cjs IPC channel 全數被使用", unused.join(", "));
 }
 
-/* ── 8. 清理 ── */
+/* ── 8. 「3 秒懂規則」無字引導閉環 ── */
+process.stdout.write("\n[8] 「3 秒懂規則」無字引導閉環\n");
+{
+    const stageSrc = readFileSync(new URL("src/band/scenes/StageScene.js", rootDir), "utf8");
+    // 世界球指路
+    const kinds = Array.from(document.querySelectorAll(".world-toys .toy-ball")).map((el) => el.getAttribute("data-world-kind"));
+    assert(kinds.length === 3 && kinds.every((k) => !!k), "WorldToysBar 3 顆球皆具 data-world-kind", kinds.join(","));
+    worldToys.highlightKind("theme");
+    const themeBall = document.querySelector('.world-toys .toy-ball[data-world-kind="theme"]');
+    assert(!!themeBall && themeBall.classList.contains("toy-ball--beacon"), "highlightKind(\"theme\") 加上 .toy-ball--beacon");
+
+    // 恐龍球指路
+    dock.setMode("hats");
+    dock.highlightRole("beat");
+    const beatBall = document.querySelector('.toy-ball--dino[data-dino-role="beat"]');
+    assert(!!beatBall && beatBall.classList.contains("toy-ball--beacon"), "highlightRole(\"beat\") 切回 dinos 並加上 .toy-ball--beacon");
+
+    // 3 戳破殼：條件全滿時連戳 3 次立即孵化
+    const target = DINOS.find((d) => d.recipe);
+    let hatchedId = null;
+    const lure = createRecipeLure({
+        onHatch: (dino) => { hatchedId = dino.id; },
+        getUnlockedIds: () => DINOS.filter((d) => d.id !== target.id).map((d) => d.id)
+    });
+    const world = {
+        theme: target.recipe.theme,
+        weather: target.recipe.weather,
+        prop: target.recipe.prop,
+        activeRoles: target.recipe.requiredRoles || [],
+        activeCount: 6
+    };
+    lure.tick(0.016, world);
+    const info = lure.getActiveTarget();
+    assert(!!info && info.dinoId === target.id, "條件全滿時引誘目標鎖定最稀有恐龍");
+    lure.tapReadyEgg();
+    lure.tapReadyEgg();
+    const third = lure.tapReadyEgg();
+    assert(third.hatched === true && hatchedId === target.id, "連戳 3 次 tapReadyEgg 立即觸發 onHatch");
+    lure.destroy();
+
+    // 蛋泡泡與舞台引導 API
+    const eggSrc = readFileSync(new URL("src/band/graphics/EggBubbleView.js", rootDir), "utf8");
+    assert(/shape:\s*"cabin"/.test(eggSrc), "EggBubbleView 雪夜使用 cabin 雪屋（與 snowflake 區分）");
+    assert(/setCrackStage/.test(eggSrc), "EggBubbleView 匯出 setCrackStage");
+    assert(/showOnboardingHand/.test(stageSrc) && /setHatTargetMode/.test(stageSrc), "StageScene 提供 showOnboardingHand 與 setHatTargetMode");
+    const puppetSrc = readFileSync(new URL("src/band/graphics/DinoPuppet.js", rootDir), "utf8");
+    assert(/setHatTarget/.test(puppetSrc), "DinoPuppet 提供 setHatTarget");
+}
+
+/* ── 9. 清理 ── */
 dock.destroy();
 worldToys.destroy();
 parentGate.destroy();

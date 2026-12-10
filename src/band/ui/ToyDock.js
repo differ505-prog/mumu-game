@@ -196,6 +196,7 @@ export function createToyDock(rootEl, ctx) {
         btn.className = "toy-ball toy-ball--dino";
         btn.style.setProperty("--role-color", hexToCss(ROLE_COLORS[dino.role] || ROLE_COLORS.melody));
         btn.setAttribute("aria-label", t("dino." + dino.id + ".name"));
+        btn.setAttribute("data-dino-role", dino.role);
         btn.innerHTML = toyDinoIcon(dino.palette.primary, dino.palette.secondary, dino.palette.accent);
         btn.setAttribute("draggable", "true");
         btn.addEventListener("dragstart", (event) => {
@@ -221,6 +222,42 @@ export function createToyDock(rootEl, ctx) {
     }
 
     /**
+     * 切換托盤模式（dinos / hats），並通知外層。
+     * @param {"dinos"|"hats"} next
+     * @returns {void}
+     */
+    function setMode(next) {
+        const normalized = next === "hats" ? "hats" : "dinos";
+        if (normalized === mode) return;
+        mode = normalized;
+        playToySfx("hatPop");
+        render();
+        if (ctx && typeof ctx.onDockModeChange === "function") {
+            try {
+                ctx.onDockModeChange(mode);
+            } catch {
+                // 外層回呼失敗不影響托盤
+            }
+        }
+    }
+
+    /**
+     * 閃金指路：切回恐龍模式，並為對應聲部的已解鎖恐龍球加上 `.toy-ball--beacon` 2500ms。
+     * @param {string} role
+     * @returns {void}
+     */
+    function highlightRole(role) {
+        if (!role) return;
+        if (mode !== "dinos") setMode("dinos");
+        const balls = rail ? Array.from(rail.querySelectorAll('[data-dino-role="' + role + '"]')) : [];
+        for (const ball of balls) {
+            const el = /** @type {HTMLElement} */ (ball);
+            el.classList.add("toy-ball--beacon");
+            setTimeout(() => el.classList.remove("toy-ball--beacon"), 2500);
+        }
+    }
+
+    /**
      * 重建整個托盤。
      * @returns {void}
      */
@@ -234,9 +271,7 @@ export function createToyDock(rootEl, ctx) {
             makeBall(playing ? TOY_ICON_PAUSE : TOY_ICON_PLAY, playing ? t("toy.pause") : t("toy.play"), togglePlay, "gold"),
             makeBall(TOY_ICON_DICE, t("toy.shuffle"), shuffle),
             makeBall(TOY_ICON_CROWN, mode === "hats" ? t("toy.switchToDinos") : t("toy.switchToHats"), () => {
-                mode = mode === "hats" ? "dinos" : "hats";
-                playToySfx("hatPop");
-                render();
+                setMode(mode === "hats" ? "dinos" : "hats");
             })
         );
 
@@ -285,6 +320,7 @@ export function createToyDock(rootEl, ctx) {
 
     return {
         render,
+        highlightRole,
         /**
          * 顯示／隱藏。
          * @param {boolean} show
@@ -300,8 +336,16 @@ export function createToyDock(rootEl, ctx) {
          * @returns {void}
          */
         setMode: (next) => {
-            mode = next === "hats" ? "hats" : "dinos";
+            const normalized = next === "hats" ? "hats" : "dinos";
+            mode = normalized;
             render();
+            if (ctx && typeof ctx.onDockModeChange === "function") {
+                try {
+                    ctx.onDockModeChange(mode);
+                } catch {
+                    // 外層回呼失敗不影響托盤
+                }
+            }
         },
         /**
          * @returns {void}

@@ -13,6 +13,14 @@ import { createAmbienceMixer } from "./ambience.js";
 import { getDinoById } from "../data/dinos.js";
 import { BPM_DEFAULT, STAGE_SLOTS, TOTAL_STEPS, clampBpm } from "../data/config.js";
 
+/** 中央聚光燈獨奏位索引。 */
+const SPOTLIGHT_SLOT_INDEX = 2;
+
+/** 聚光燈獨奏：主角增益與側邊席位柔順倍率。 */
+const SOLO_GAIN = 1.22;
+const SIDE_SOFTEN = 0.82;
+const BASE_VELOCITY = 0.85;
+
 /**
  * 建立合奏控制器。
  *
@@ -66,6 +74,9 @@ export function createBandMixer(options) {
                 // 忽略
             }
         }
+        // 中央聚光燈獨奏：Slot 2 演奏中且非靜音 → 主角增益、側邊席位柔順
+        const sp = slots[SPOTLIGHT_SLOT_INDEX];
+        const spotlightLive = Boolean(sp && sp.dinoId && sp.status === "active" && !sp.muted);
         for (let i = 0; i < slots.length; i++) {
             const slot = slots[i];
             if (slot.status !== "active" || !slot.dinoId) continue;
@@ -74,7 +85,10 @@ export function createBandMixer(options) {
             if (!dino) continue;
             const note = dino.pattern[info.step % TOTAL_STEPS];
             if (!note) continue;
-            sampler.trigger(dino.instrument, note, info.time, 0.85);
+            const velocity = spotlightLive
+                ? Math.min(1, BASE_VELOCITY * (i === SPOTLIGHT_SLOT_INDEX ? SOLO_GAIN : SIDE_SOFTEN))
+                : BASE_VELOCITY;
+            sampler.trigger(dino.instrument, note, info.time, velocity);
             for (const cb of noteVisualListeners) {
                 try {
                     cb({ slotIndex: i, dinoId: dino.id, note, step: info.step, time: info.time, role: dino.role });

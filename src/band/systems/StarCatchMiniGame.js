@@ -215,6 +215,7 @@ export default class StarCatchMiniGame {
 
         if (entry.star && entry.star.active) {
             this.burst(entry.star.x, entry.star.y, color, perfect ? 18 : 12);
+            this.flyCometToEgg(entry.star.x, entry.star.y, color);
             entry.star.destroy();
         }
         this.playStarDing(this.combo);
@@ -288,6 +289,42 @@ export default class StarCatchMiniGame {
                 onComplete: () => {
                     if (dot.active) dot.destroy();
                 }
+            });
+        }
+    }
+
+    /**
+     * 金色彗星飛向蛋泡泡，把「接星」和「孵蛋」連成一條線索。
+     * @param {number} fromX
+     * @param {number} fromY
+     * @param {number} color
+     * @returns {void}
+     */
+    flyCometToEgg(fromX, fromY, color) {
+        if (!this.scene) return;
+        const app = typeof window !== "undefined" ? window.bandApp : null;
+        const stage = app && typeof app.getStage === "function" ? app.getStage() : null;
+        const target = stage && typeof stage.getBubblePosition === "function" ? stage.getBubblePosition() : null;
+        if (!target) return;
+        for (let i = 0; i < 4; i++) {
+            const dot = this.scene.add
+                .circle(fromX, fromY, 5 - i, [0xffd166, color, 0xfff3b0, 0xffb703][i % 4], 0.95)
+                .setDepth(54);
+            this.scene.tweens.add({
+                targets: dot,
+                x: target.x,
+                y: target.y - 78,
+                alpha: 0,
+                duration: 520 + i * 90,
+                ease: "Sine.easeIn",
+                onComplete: () => {
+                    if (dot.active) dot.destroy();
+                }
+            });
+        }
+        if (stage && stage.bubbleView && typeof stage.bubbleView.wobble === "function") {
+            this.scene.time.delayedCall(600, () => {
+                if (!this.destroyed && stage.bubbleView) stage.bubbleView.wobble();
             });
         }
     }

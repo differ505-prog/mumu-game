@@ -226,8 +226,63 @@ export function createGameplayWiring(app) {
         });
         void lastFrame;
 
+        // 戳蛋（且全部條件已達成）→ 連戳 3 下直接孵出
+        stage.events.on("egg-poke", () => {
+            const target = lure.getActiveTarget();
+            if (!target) return;
+            if (!eggConditionsMet(target, worldState())) return;
+            const result = lure.tapReadyEgg();
+            if (typeof stage.setEggCrackStage === "function") stage.setEggCrackStage(result.stage);
+            if (result.stage > 0 && app.toySfx) app.toySfx.eggCrack();
+            if (result.hatched && app.toySfx) app.toySfx.hatchFanfare();
+        });
+
+        // 點泡泡指路 → 對應玩具球閃金
+        stage.events.on("bubble-hint", (icon) => {
+            onBubbleHint(icon);
+        });
+
         // 流星抓拍：Space 鍵觸發抓取；`C` 召喚流星雨
         document.addEventListener("keydown", onKeyDown);
+    }
+
+    /**
+     * 判斷引誘目標的食譜條件是否全部達成。
+     * @param {any} targetInfo
+     * @param {any} world
+     * @returns {boolean}
+     */
+    function eggConditionsMet(targetInfo, world) {
+        if (!targetInfo || !targetInfo.dinoId) return false;
+        const dino = getDinoById(targetInfo.dinoId);
+        const recipe = dino && dino.recipe ? dino.recipe : null;
+        if (!recipe) return false;
+        if (recipe.theme && world.theme !== recipe.theme) return false;
+        if (recipe.weather && world.weather !== recipe.weather) return false;
+        if (recipe.prop && world.prop !== recipe.prop) return false;
+        const roles = Array.isArray(recipe.requiredRoles) ? recipe.requiredRoles : [];
+        for (const role of roles) {
+            if (!world.activeRoles.includes(role)) return false;
+        }
+        return world.activeCount >= (recipe.minSlots || 0);
+    }
+
+    /**
+     * 泡泡指路：`theme:` / `weather:` / `prop:` → 世界球閃金；`role:` → 恐龍球閃金。
+     * @param {string} icon
+     * @returns {void}
+     */
+    function onBubbleHint(icon) {
+        if (typeof icon !== "string") return;
+        const [kind] = icon.split(":");
+        if (app.toySfx) app.toySfx.boing();
+        if ((kind === "theme" || kind === "weather" || kind === "prop") && app.worldBar && typeof app.worldBar.highlightKind === "function") {
+            app.worldBar.highlightKind(kind);
+            return;
+        }
+        if (kind === "role" && app.dock && typeof app.dock.highlightRole === "function") {
+            app.dock.highlightRole(icon.slice(5));
+        }
     }
 
     /**

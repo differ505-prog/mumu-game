@@ -1,65 +1,75 @@
 /**
- * `StickerBookModal` —— 學齡前 100% 無字「恐龍貼紙收集冊」。
+ * `StickerBookModal` —— 無字「恐龍貼紙收集冊」。
  *
  * 匯出契約：`createStickerBookModal(rootEl, ctx)` → `{ open(), close(), toggle(), render(), destroy() }`
  *
- * 設計鐵律：
- * - 頂部僅顯示「星星圖示 + 進度條 + X / 24 數字」（零段落文字）。
- * - 右上角超大 64×64px 圓形關閉鈕（`Esc` 或點背景亦可關閉）。
+ * - 奶油白繪本大卡片，右上角 64×64px 圓形關閉鈕（`Esc` 或點背景亦可關）。
+ * - 頂部只顯示「星星圖示 + 進度條 + `6 / 24` 數字」，零段落文字。
  * - 24 張厚白邊貼紙卡：
- *   - 已解鎖：彩色恐龍貼紙 + 樂器小徽章，點一下播樂句＋咯咯笑＋彈跳，附大綠色「上場箭頭」鈕。
- *   - 未解鎖：柔和剪影 + 2–3 顆純圖案配方徽章（生態＋道具＋樂器），完全不寫字。
+ *   - 已解鎖：彩色恐龍貼紙 + 樂器小圖章；點一下播放專屬樂句並彈跳發光，
+ *     另附大綠色「上場箭頭」鈕。
+ *   - 未解鎖：柔和剪影 + 2–3 顆純圖案小徽章（生態／道具／聲部）提示配方。
  */
 
 import { DINOS } from "../data/dinos.js";
-import { ROLE_COLORS } from "../data/config.js";
+import { THEMES, WEATHERS, PROPS, ROLE_COLORS } from "../data/config.js";
 import { t } from "../i18n/i18n.js";
-import {
-    hexToCss,
-    toyDinoIcon,
-    toyWorldIcon,
-    toyWeatherIcon,
-    toyPropIcon,
-    toyRoleIcon
-} from "./toy-icons.js";
+import { hexToCss, toyDinoIcon, toyWorldIcon, toyWeatherIcon, toyPropIcon, toyRoleIcon } from "./toy-icons.js";
 
-/** 大關閉鈕 X SVG。 */
-const ICON_CLOSE_X =
-    '<svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' +
-    '<path d="M10 10l16 16M26 10L10 26" stroke="#fff9ed" stroke-width="4.5" stroke-linecap="round"/>' +
-    "</svg>";
+/** 關閉鈕圖示。 */
+const CLOSE_SVG =
+    '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">' +
+    '<path d="M15 15l18 18M33 15L15 33" stroke="#2d1e15" stroke-width="6" stroke-linecap="round"/></svg>';
 
-/** 星星圖示 SVG。 */
-const ICON_STAR_BIG =
-    '<svg width="34" height="34" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' +
-    '<path d="M24 6l5.5 11.5L42 19.3l-9 8.8 2.1 12.5L24 34.7l-11.1 5.9L15 28.1l-9-8.8 12.5-1.8z" ' +
-    'fill="#ffd166" stroke="#2d1e15" stroke-width="3" stroke-linejoin="round"/>' +
-    "</svg>";
+/** 星星圖示。 */
+const STAR_SVG =
+    '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false" width="32" height="32">' +
+    '<path d="M24 6l5.4 11.4 12.6 1.6-9.2 8.6 2.4 12.4L24 34l-11.2 6 2.4-12.4-9.2-8.6 12.6-1.6z" fill="#ffd166" stroke="#2d1e15" stroke-width="2.5" stroke-linejoin="round"/></svg>';
 
-/** 上場大箭頭 SVG。 */
-const ICON_SEND_UP =
-    '<svg width="22" height="22" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">' +
-    '<path d="M12 4l7 8h-4.5v8h-5v-8H5l7-8z" fill="#2d1e15"/>' +
-    "</svg>";
+/** 上場箭頭圖示。 */
+const SEND_SVG =
+    '<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">' +
+    '<path d="M24 8v24M14 24l10 10 10-10" fill="none" stroke="#2d1e15" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /**
- * 建立恐龍貼紙收集冊彈窗。
+ * 建立貼紙收集冊。
  *
  * @param {HTMLElement} rootEl
  * @param {any} ctx
  * @returns {any}
  */
 export function createStickerBookModal(rootEl, ctx) {
-    let opened = false;
     let destroyed = false;
-
+    let opened = false;
     /** @type {HTMLElement} */
     let overlay;
     /** @type {HTMLElement} */
     let card;
+    /** @type {HTMLElement} */
+    let grid;
+    /** @type {HTMLElement} */
+    let countEl;
+    /** @type {HTMLElement} */
+    let fillEl;
 
     /**
-     * 取得已解鎖集合。
+     * 播放玩具音效。
+     * @param {string} name
+     * @param {any} [arg]
+     * @returns {void}
+     */
+    function playToySfx(name, arg) {
+        const sfx = ctx && ctx.toySfx ? ctx.toySfx : null;
+        if (!sfx || typeof sfx[name] !== "function") return;
+        try {
+            sfx[name](arg);
+        } catch {
+            // 音效失敗不影響遊戲
+        }
+    }
+
+    /**
+     * 已解鎖恐龍集合。
      * @returns {Set<string>}
      */
     function unlockedSet() {
@@ -68,187 +78,170 @@ export function createStickerBookModal(rootEl, ctx) {
     }
 
     /**
-     * 試聽恐龍樂句並咯咯笑。
-     * @param {any} _dino
-     * @returns {void}
-     */
-    function previewDino(_dino) {
-        if (ctx && ctx.toySfx && typeof ctx.toySfx.giggle === "function") {
-            ctx.toySfx.giggle();
-        }
-        const mixer = ctx && ctx.mixer ? ctx.mixer : null;
-        if (mixer && typeof mixer.unlock === "function") {
-            mixer.unlock().catch(() => {});
-        }
-    }
-
-    /**
-     * 建立純圖案徽章。
-     * @param {string} svgMarkup
-     * @param {string} label
-     * @returns {HTMLElement}
-     */
-    function makeBadge(svgMarkup, label) {
-        const b = document.createElement("span");
-        b.className = "sticker-badge";
-        b.setAttribute("aria-label", label);
-        b.innerHTML = svgMarkup;
-        return b;
-    }
-
-    /**
-     * 渲染單張貼紙卡（零文字）。
+     * 建立未解鎖配方的純圖案徽章。
      * @param {any} dino
-     * @param {boolean} isUnlocked
      * @returns {HTMLElement}
      */
-    function renderCard(dino, isUnlocked) {
-        const el = document.createElement("div");
-        el.className = "sticker-card" + (isUnlocked ? "" : " sticker-card--locked");
-        el.setAttribute("data-dino-id", dino.id);
-        el.setAttribute("aria-label", isUnlocked ? t("dino." + dino.id + ".name") : t("codex.lockedTitle"));
+    function buildRecipeBadges(dino) {
+        const wrapEl = document.createElement("div");
+        wrapEl.className = "sticker-card__badges";
+        const recipe = dino.recipe || {};
+        /** @type {string[]} */
+        const badges = [];
+        if (recipe.theme && THEMES[recipe.theme]) badges.push(toyWorldIcon(recipe.theme));
+        if (recipe.weather && WEATHERS[recipe.weather]) badges.push(toyWeatherIcon(recipe.weather));
+        if (recipe.prop && PROPS[recipe.prop]) badges.push(toyPropIcon(recipe.prop));
+        const roles = Array.isArray(recipe.requiredRoles) ? recipe.requiredRoles : [];
+        for (const role of roles.slice(0, 1)) badges.push(toyRoleIcon(role));
+        if (badges.length === 0) badges.push(toyRoleIcon(dino.role));
+        for (const svg of badges.slice(0, 3)) {
+            const badge = document.createElement("span");
+            badge.className = "sticker-badge";
+            badge.innerHTML = svg;
+            wrapEl.append(badge);
+        }
+        return wrapEl;
+    }
+
+    /**
+     * 建立已解鎖貼紙卡。
+     * @param {any} dino
+     * @returns {HTMLElement}
+     */
+    function buildUnlockedCard(dino) {
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "sticker-card";
+        el.setAttribute("aria-label", t("dino." + dino.id + ".name"));
+        el.style.setProperty("--role-color", hexToCss(ROLE_COLORS[dino.role] || ROLE_COLORS.melody));
 
         const art = document.createElement("div");
         art.className = "sticker-card__art";
-        if (isUnlocked) {
-            art.innerHTML = toyDinoIcon(dino.palette.primary, dino.palette.secondary, dino.palette.accent);
-        } else {
-            art.innerHTML = toyDinoIcon(0xc8bfa8, 0xb2a892, 0xd8d0be);
-            art.style.opacity = "0.55";
-        }
-        el.append(art);
+        art.innerHTML = toyDinoIcon(dino.palette.primary, dino.palette.secondary, dino.palette.accent);
 
-        const badges = document.createElement("div");
-        badges.className = "sticker-card__badges";
-        if (isUnlocked) {
-            const roleBadge = makeBadge(toyRoleIcon(dino.role), t("role." + dino.role));
-            roleBadge.style.borderColor = hexToCss(ROLE_COLORS[dino.role] || ROLE_COLORS.melody);
-            badges.append(roleBadge);
-            el.append(badges);
+        const badgeRow = document.createElement("div");
+        badgeRow.className = "sticker-card__badges";
+        const roleBadge = document.createElement("span");
+        roleBadge.className = "sticker-badge";
+        roleBadge.innerHTML = toyRoleIcon(dino.role);
+        badgeRow.append(roleBadge);
 
-            const sendBtn = document.createElement("button");
-            sendBtn.type = "button";
-            sendBtn.className = "sticker-card__send";
-            sendBtn.setAttribute("aria-label", t("codex.sendToStage"));
-            sendBtn.innerHTML = ICON_SEND_UP;
-            sendBtn.addEventListener("click", (event) => {
-                event.stopPropagation();
-                if (ctx && typeof ctx.sendDinoToStage === "function") ctx.sendDinoToStage(dino.id);
-                if (ctx && ctx.mixer && !ctx.mixer.isPlaying()) ctx.mixer.start();
-                if (ctx && ctx.toySfx && typeof ctx.toySfx.boing === "function") ctx.toySfx.boing();
-                close();
-            });
-            el.append(sendBtn);
-
-            el.addEventListener("click", () => {
-                el.classList.remove("sticker-card--pop");
-                void el.offsetWidth;
-                el.classList.add("sticker-card--pop");
-                previewDino(dino);
-            });
-        } else {
-            const r = dino.recipe || {};
-            if (r.theme) badges.append(makeBadge(toyWorldIcon(r.theme), r.theme));
-            if (r.weather) badges.append(makeBadge(toyWeatherIcon(r.weather), r.weather));
-            if (r.prop) badges.append(makeBadge(toyPropIcon(r.prop), r.prop));
-            if (Array.isArray(r.requiredRoles) && r.requiredRoles[0]) {
-                badges.append(makeBadge(toyRoleIcon(r.requiredRoles[0]), r.requiredRoles[0]));
+        const send = document.createElement("span");
+        send.className = "sticker-card__send";
+        send.setAttribute("role", "button");
+        send.setAttribute("tabindex", "0");
+        send.setAttribute("aria-label", t("codex.sendToStage"));
+        send.innerHTML = SEND_SVG;
+        const sendDino = (event) => {
+            event.stopPropagation();
+            playToySfx("boing");
+            if (ctx && typeof ctx.sendDinoToStage === "function") ctx.sendDinoToStage(dino.id);
+            close();
+        };
+        send.addEventListener("click", sendDino);
+        send.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                sendDino(event);
             }
-            el.append(badges);
-        }
+        });
 
+        el.append(art, badgeRow, send);
+        el.addEventListener("click", () => {
+            // 專屬樂句 → 播放該聲部的五聲音符
+            const mixer = ctx && ctx.mixer ? ctx.mixer : null;
+            if (mixer && typeof mixer.previewDino === "function") {
+                try {
+                    mixer.previewDino(dino.id);
+                } catch {
+                    // 預覽失敗不影響貼紙冊
+                }
+            }
+            playToySfx("giggle");
+            el.classList.remove("sticker-card--pop");
+            void el.offsetWidth;
+            el.classList.add("sticker-card--pop");
+        });
         return el;
     }
 
     /**
-     * 建立骨架。
-     * @returns {void}
+     * 建立未解鎖剪影卡。
+     * @param {any} dino
+     * @returns {HTMLElement}
      */
-    function build() {
-        overlay = document.createElement("div");
-        overlay.id = "sticker-book-modal";
-        overlay.className = "sticker-book";
-        overlay.setAttribute("role", "dialog");
-        overlay.setAttribute("aria-modal", "true");
-        overlay.setAttribute("aria-label", t("toy.stickers"));
-        overlay.hidden = true;
+    function buildLockedCard(dino) {
+        const el = document.createElement("div");
+        el.className = "sticker-card sticker-card--locked";
+        el.setAttribute("aria-label", t("common.locked"));
 
-        card = document.createElement("div");
-        card.className = "sticker-book__card";
-        overlay.append(card);
+        const art = document.createElement("div");
+        art.className = "sticker-card__art sticker-card__art--ghost";
+        art.innerHTML = toyDinoIcon(0xd8c7b0, 0xd8c7b0, 0xe8dcc9);
 
-        overlay.addEventListener("click", (event) => {
-            if (event.target === overlay) close();
-        });
-
-        rootEl.append(overlay);
+        el.append(art, buildRecipeBadges(dino));
+        return el;
     }
 
     /**
-     * 渲染貼紙冊。
+     * 重建整個貼紙冊。
      * @returns {void}
      */
     function render() {
-        if (destroyed || !card) return;
-        if (!opened) {
-            card.innerHTML = "";
-            return;
-        }
-        card.innerHTML = "";
-
-        const closeBtn = document.createElement("button");
-        closeBtn.type = "button";
-        closeBtn.className = "sticker-book__close";
-        closeBtn.setAttribute("aria-label", t("common.close"));
-        closeBtn.innerHTML = ICON_CLOSE_X;
-        closeBtn.addEventListener("click", close);
-        card.append(closeBtn);
-
+        if (destroyed || !grid) return;
         const unlocked = unlockedSet();
-        const total = DINOS.length;
-        const current = unlocked.size;
-
-        const prog = document.createElement("div");
-        prog.className = "sticker-book__progress";
-        const starSpan = document.createElement("span");
-        starSpan.innerHTML = ICON_STAR_BIG;
-        const bar = document.createElement("div");
-        bar.className = "band-progress";
-        const fill = document.createElement("div");
-        fill.className = "band-progress__fill";
-        fill.style.width = Math.round((current / total) * 100) + "%";
-        bar.append(fill);
-        const count = document.createElement("span");
-        count.className = "sticker-book__count";
-        count.textContent = current + " / " + total;
-        prog.append(starSpan, bar, count);
-        card.append(prog);
-
-        const grid = document.createElement("div");
-        grid.className = "sticker-book__grid";
+        let count = 0;
+        grid.innerHTML = "";
         for (const dino of DINOS) {
-            grid.append(renderCard(dino, unlocked.has(dino.id)));
+            if (unlocked.has(dino.id)) {
+                count += 1;
+                grid.append(buildUnlockedCard(dino));
+            } else {
+                grid.append(buildLockedCard(dino));
+            }
         }
-        card.append(grid);
+        if (countEl) countEl.textContent = count + " / " + DINOS.length;
+        if (fillEl) fillEl.style.width = Math.round((count / DINOS.length) * 100) + "%";
     }
 
-    /** @returns {void} */
+    /**
+     * 開啟貼紙冊。
+     * @returns {void}
+     */
     function open() {
-        if (destroyed) return;
+        if (destroyed || opened) return;
         opened = true;
-        overlay.hidden = false;
         render();
+        overlay.hidden = false;
+        playToySfx("hatPop");
+        const closeBtn = /** @type {any} */ (overlay.querySelector(".sticker-book__close"));
+        if (closeBtn && typeof closeBtn.focus === "function") closeBtn.focus();
     }
 
-    /** @returns {void} */
+    /**
+     * 關閉貼紙冊。
+     * @returns {void}
+     */
     function close() {
-        if (destroyed) return;
+        if (!opened) return;
         opened = false;
         overlay.hidden = true;
-        card.innerHTML = "";
     }
 
-    /** @param {KeyboardEvent} event */
+    /**
+     * 切換開關。
+     * @returns {void}
+     */
+    function toggle() {
+        if (opened) close();
+        else open();
+    }
+
+    /**
+     * Esc 關閉。
+     * @param {KeyboardEvent} event
+     * @returns {void}
+     */
     function onKeyDown(event) {
         if (opened && event.key === "Escape") {
             event.preventDefault();
@@ -256,21 +249,70 @@ export function createStickerBookModal(rootEl, ctx) {
         }
     }
 
-    build();
+    // ── 建立骨幹 ──
+    overlay = document.createElement("div");
+    overlay.className = "sticker-book";
+    overlay.hidden = true;
+
+    card = document.createElement("div");
+    card.className = "sticker-book__card";
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-modal", "true");
+    card.setAttribute("aria-label", t("toy.stickers"));
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "sticker-book__close";
+    closeBtn.setAttribute("aria-label", t("common.close"));
+    closeBtn.innerHTML = CLOSE_SVG;
+    closeBtn.addEventListener("click", () => close());
+
+    const progress = document.createElement("div");
+    progress.className = "sticker-book__progress";
+    progress.setAttribute("aria-label", t("sticker.progress"));
+
+    const star = document.createElement("span");
+    star.className = "sticker-book__star";
+    star.innerHTML = STAR_SVG;
+
+    const bar = document.createElement("div");
+    bar.className = "band-progress";
+    fillEl = document.createElement("div");
+    fillEl.className = "band-progress__fill";
+    bar.append(fillEl);
+
+    countEl = document.createElement("span");
+    countEl.className = "sticker-book__count";
+
+    progress.append(star, bar, countEl);
+
+    grid = document.createElement("div");
+    grid.className = "sticker-book__grid";
+
+    card.append(closeBtn, progress, grid);
+    overlay.append(card);
+    overlay.addEventListener("click", (event) => {
+        if (event.target === overlay) close();
+    });
     document.addEventListener("keydown", onKeyDown);
+    rootEl.append(overlay);
+    render();
 
     return {
         open,
         close,
-        /** @returns {void} */
-        toggle: () => {
-            if (opened) close();
-            else open();
-        },
+        toggle,
         render,
-        /** @returns {void} */
+        /**
+         * @returns {boolean}
+         */
+        isOpen: () => opened,
+        /**
+         * @returns {void}
+         */
         destroy: () => {
             destroyed = true;
+            opened = false;
             document.removeEventListener("keydown", onKeyDown);
             if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
         }

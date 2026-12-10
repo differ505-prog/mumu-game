@@ -85,6 +85,12 @@ export default class StageScene extends Phaser.Scene {
         this.lastPointerRegion = null;
         /** @type {any} */
         this.meteorStar = null;
+        /** @type {any} 進場引導小手 */
+        this.onboardHand = null;
+        /** @type {any} 劇院暗幕（聚光燈反差） */
+        this.spotlightDim = null;
+        /** @type {any} 聚光燈獨奏光柱 */
+        this.spotBeam = null;
 
         if (this.barMode) {
             this.cameras.main.setBackgroundColor("rgba(0,0,0,0)");
@@ -96,6 +102,11 @@ export default class StageScene extends Phaser.Scene {
         this.bg = this.add.image(0, 0, "theme:snow-night").setOrigin(0.5).setDepth(-20);
         /** @type {any} */
         this.bgNext = this.add.image(0, 0, "theme:snow-night").setOrigin(0.5).setAlpha(0).setDepth(-19);
+        // 劇院暗幕：中央聚光燈有恐龍演奏時淡入，讓獨奏反差清晰（depth -3）
+        this.spotlightDim = this.add.rectangle(0, 0, this.scale.width, this.scale.height, 0x0a1230, 1)
+            .setOrigin(0)
+            .setDepth(-3)
+            .setAlpha(0);
         /** @type {any} */
         this.ground = this.add.graphics().setDepth(-5);
         /** @type {any} */
@@ -146,10 +157,20 @@ export default class StageScene extends Phaser.Scene {
             onPoke: () => {
                 this.playToySfx("eggCrack");
                 this.eggBoostPending = 5;
-            }
+                this.emitEvent("egg-poke");
+            },
+            onBubbleHint: (icon) => this.emitEvent("bubble-hint", icon)
         });
         this.bubbleView.setVisible(false);
         this.layoutBubbleView();
+
+        // 首次進場：於舞台實際建立完成後自動顯示 3 秒無字動畫小手（任一互動即淡出並記錄）
+        try {
+            const onboarded = typeof localStorage !== "undefined" && localStorage.getItem("mumu_toybox_onboarded_v1") === "1";
+            if (!onboarded) this.showOnboardingHand();
+        } catch {
+            // 隱私模式忽略
+        }
     }
 
     /**
@@ -791,6 +812,121 @@ export default class StageScene extends Phaser.Scene {
     }
 
     /**
+     * 設定蛋殼裂痕階段（0–3，3 立即破殼）。
+     * @param {number} stage
+     * @returns {void}
+     */
+    setEggCrackStage(stage) {
+        if (this.bubbleView && this.bubbleView.active && typeof this.bubbleView.setCrackStage === "function") {
+            this.bubbleView.setCrackStage(stage);
+        }
+    }
+
+    /**
+     * 帽子模式：批次顯示／隱藏所有場上恐龍頭頂的瞄準光環。
+     * @param {boolean} enabled
+     * @returns {void}
+     */
+    setHatTargetMode(enabled) {
+        for (const puppet of this.puppets) {
+            if (puppet && typeof puppet.setHatTarget === "function") puppet.setHatTarget(enabled === true);
+        }
+    }
+
+    /**
+     * 進場引導：無字動畫小手滑向中央聚光位（或左側恐龍蛋）。
+     * @returns {void}
+     */
+    showOnboardingHand() {
+        if (this.onboardHand && this.onboardHand.active) return;
+        const gfx = this.add.graphics().setDepth(42).setScale(1.45);
+        const hasCenter = Boolean(this.puppets[SPOTLIGHT_SLOT]);
+        const target = hasCenter
+            ? this.getBubblePosition()
+            : (this.slotPositions ? this.slotPositions()[SPOTLIGHT_SLOT] : { x: this.scale.width / 2, y: this.groundY() });
+        const startX = this.scale.width / 2;
+        const startY = this.scale.height - (this.scale.width < MOBILE_BREAKPOINT ? 156 : 132);
+        gfx.setPosition(startX, startY);
+        this.onboardHand = gfx;
+        this.drawOnboardingHand(gfx);
+
+        if (typeof window !== "undefined" && !this._onboardDismissBound) {
+            this._onboardDismissBound = () => this.dismissOnboardingHand();
+            window.addEventListener("pointerdown", this._onboardDismissBound, { once: true });
+            window.addEventListener("keydown", this._onboardDismissBound, { once: true });
+        }
+
+        const moveTo = () => {
+            if (!gfx.active) return;
+            this.tweens.add({
+                targets: gfx,
+                x: target.x,
+                y: target.y,
+                duration: 1800,
+                ease: "Sine.easeInOut",
+                onComplete: () => {
+                    if (!gfx.active) return;
+                    this.tweens.add({
+                        targets: gfx,
+                        alpha: { from: 1, to: 0.5 },
+                        duration: 400,
+                        yoyo: true,
+                        onComplete: () => {
+                            if (!gfx.active) return;
+                            gfx.setPosition(startX, startY).setAlpha(1);
+                            moveTo();
+                        }
+                    });
+                }
+            });
+        };
+        moveTo();
+    }
+
+    /**
+     * 繪製無字暖白小手（純 Graphics）。
+     * @param {any} g
+     * @returns {void}
+     */
+    drawOnboardingHand(g) {
+        g.clear();
+        g.fillStyle(0xfffaf0, 1);
+        g.lineStyle(3, 0x2d1e15, 0.9);
+        g.fillRoundedRect(-7, -2, 14, 16, 6);
+        g.strokeRoundedRect(-7, -2, 14, 16, 6);
+        for (let i = 0; i < 3; i++) {
+            g.fillRoundedRect(-6 + i * 4.5, -12, 3.6, 12, 1.8);
+            g.strokeRoundedRect(-6 + i * 4.5, -12, 3.6, 12, 1.8);
+        }
+        g.fillStyle(0xffd166, 0.9);
+        g.fillCircle(0, 22, 4);
+    }
+
+    /**
+     * 關閉進場小手（玩家完成任一次互動即呼叫）。
+     * @returns {void}
+     */
+    dismissOnboardingHand() {
+        if (this.onboardHand) {
+            const gfx = this.onboardHand;
+            this.onboardHand = null;
+            this.tweens.add({
+                targets: gfx,
+                alpha: 0,
+                duration: 260,
+                onComplete: () => {
+                    if (gfx.active) gfx.destroy();
+                }
+            });
+        }
+        try {
+            if (typeof localStorage !== "undefined") localStorage.setItem("mumu_toybox_onboarded_v1", "1");
+        } catch {
+            // 隱私模式無法寫入 → 忽略
+        }
+    }
+
+    /**
      * 更新孵蛋泡泡條件與進度。
      * @param {any} targetInfo
      * @param {any} worldState
@@ -914,6 +1050,10 @@ export default class StageScene extends Phaser.Scene {
      */
     syncSlots(slotsState) {
         if (!Array.isArray(slotsState)) return;
+        // 中央聚光燈獨奏反差：Slot 2 有恐龍演奏且非靜音 → 暗幕淡入
+        const spotlightState = slotsState[SPOTLIGHT_SLOT];
+        const soloing = Boolean(spotlightState && spotlightState.dinoId && spotlightState.status === "active" && !spotlightState.muted);
+        this.setSpotlightDim(soloing);
         for (let i = 0; i < this.slotViews.length; i++) {
             const state = slotsState[i] || { dinoId: null, status: "empty", muted: false };
             const existing = this.puppets[i];
@@ -1029,6 +1169,27 @@ export default class StageScene extends Phaser.Scene {
     }
 
     /**
+     * 中央聚光燈反差：有恐龍獨奏時暗幕淡入 0.24，離開時淡出。
+     * @param {boolean} enabled
+     * @returns {void}
+     */
+    setSpotlightDim(enabled) {
+        if (!this.spotlightDim) return;
+        const target = enabled === true ? 0.24 : 0;
+        if (Math.abs(Number(this.spotlightDim.alpha) - target) < 0.01) return;
+        this.tweens.add({ targets: this.spotlightDim, alpha: target, duration: 460, ease: "Sine.easeInOut" });
+    }
+
+    /**
+     * 取得左側恐龍蛋的世界座標（供接星彗星飛向）。
+     * @returns {{ x: number, y: number }}
+     */
+    getBubblePosition() {
+        if (this.bubbleView && this.bubbleView.active) return { x: this.bubbleView.x, y: this.bubbleView.y };
+        return { x: 110, y: this.groundY() - 40 };
+    }
+
+    /**
      * 視窗尺寸變化 → 重算背景、雪地與席位座標。
      * @returns {void}
      */
@@ -1036,6 +1197,7 @@ export default class StageScene extends Phaser.Scene {
         // 背景等比 `cover` 縮放（不可用 setDisplaySize 拉扁圖片）
         this.applyCoverScale(this.bg);
         this.applyCoverScale(this.bgNext);
+        if (this.spotlightDim) this.spotlightDim.setSize(this.scale.width, this.scale.height);
         this.createGround();
         this.layoutSlots();
         this.layoutMeteorStar();

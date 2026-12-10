@@ -80,13 +80,15 @@ export function createWorldToysBar(rootEl, ctx) {
      * @param {string} label
      * @param {() => string} iconFn
      * @param {() => void} onClick
+     * @param {string} [worldKind]
      * @returns {HTMLButtonElement}
      */
-    function makeBall(label, iconFn, onClick) {
+    function makeBall(label, iconFn, onClick, worldKind) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "toy-ball toy-ball--world";
         btn.setAttribute("aria-label", label);
+        if (worldKind) btn.setAttribute("data-world-kind", worldKind);
         btn.innerHTML = iconFn();
         btn.addEventListener("click", () => {
             try {
@@ -116,20 +118,33 @@ export function createWorldToysBar(rootEl, ctx) {
                 apply("theme", next);
                 playToySfx("boing");
                 render();
-            }),
+            }, "theme"),
             makeBall(t("toy.weather"), () => toyWeatherIcon(weatherId), () => {
                 const next = nextId(Object.keys(WEATHERS), weatherId);
                 apply("weather", next);
                 playToySfx("propChime", next === "starfall" ? "sky" : "tree");
                 render();
-            }),
+            }, "weather"),
             makeBall(t("toy.prop"), () => toyPropIcon(propId), () => {
                 const next = nextId(Object.keys(PROPS), propId);
                 apply("prop", next);
                 playToySfx("propChime", next === "campfire" ? "campfire" : next === "lantern" ? "lantern" : next === "dino-egg" ? "egg" : "tree");
                 render();
-            })
+            }, "prop")
         );
+    }
+
+    /**
+     * 閃金指路：對應種類的玩具球加上 `.toy-ball--beacon` 2500ms 後移除。
+     * @param {"theme"|"weather"|"prop"} kind
+     * @returns {void}
+     */
+    function highlightKind(kind) {
+        if (!root) return;
+        const ball = /** @type {HTMLElement|null} */ (root.querySelector('[data-world-kind="' + kind + '"]'));
+        if (!ball) return;
+        ball.classList.add("toy-ball--beacon");
+        setTimeout(() => ball.classList.remove("toy-ball--beacon"), 2500);
     }
 
     root = document.createElement("div");
@@ -141,6 +156,7 @@ export function createWorldToysBar(rootEl, ctx) {
 
     return {
         render,
+        highlightKind,
         /**
          * @returns {void}
          */

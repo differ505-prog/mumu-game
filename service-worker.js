@@ -2,13 +2,13 @@
  * 離線優先 Service Worker。
  *
  * - install：逐一快取 PRECACHE（單檔失敗不致整批失敗）
- * - activate：清除非 mumu-band-v1 快取
+ * - activate：清除非 mumu-toybox-v3 快取
  * - fetch：導覽請求 network-first（失敗回退 ./index.html）；
  *   樣式／腳本（.css／.js）network-first（失敗回退快取）；
  *   其餘資源 cache-first 並背景更新
  */
 
-const CACHE_NAME = "mumu-toybox-v2";
+const CACHE_NAME = "mumu-toybox-v3";
 
 /** 預快取清單（Step 129：與磁碟實際檔案完全一致）。 */
 const PRECACHE = [

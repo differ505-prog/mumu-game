@@ -788,6 +788,18 @@ body.bar-mode .band-dock__list::-webkit-scrollbar {
     transform: scale(0.92);
 }
 
+/* 指路閃金：金色粗外環 + 1.14× 彈跳（2500ms 後由 JS 移除） */
+.toy-ball--beacon {
+    outline: 6px solid var(--band-gold);
+    outline-offset: 3px;
+    animation: toy-ball-beacon 620ms ease-in-out infinite;
+}
+
+@keyframes toy-ball-beacon {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.14); }
+}
+
 /* ---------- ToyDock：底部單排大圓球托盤 ---------- */
 .toy-dock {
     position: absolute;
@@ -1173,6 +1185,7 @@ body.bar-mode .band-dock__list::-webkit-scrollbar {
 
 @media (prefers-reduced-motion: reduce) {
     .toy-ball,
+    .toy-ball--beacon,
     .parent-gate--shaking,
     .sticker-card--pop {
         animation: none;

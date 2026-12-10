@@ -260,4 +260,7 @@ parent.resetConfirm	再按一次確定重設	再按一次确定重置	Tap again 
 parent.wishlist	Steam 願望清單	Steam 愿望清单	Steam Wishlist	Steam ウィッシュリスト
 parent.barMode	桌角窄條模式	桌角窄条模式	Desk bar mode	デスクバーモード
 parent.volume	音量	音量	Volume	音量
+parent.privacy	隱私權政策	隐私权政策	Privacy Policy	プライバシーポリシー
+parent.terms	服務條款	服务条款	Terms of Service	利用規約
+parent.version	版本 {version}	版本 {version}	Version {version}	バージョン {version}
 sticker.progress	貼紙進度	贴纸进度	Sticker progress	シールの進み具合

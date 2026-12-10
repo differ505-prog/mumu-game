@@ -180,13 +180,12 @@ function createBandApp() {
                 }
             }
         } else {
+            // 首次啟動：2 隻不同聲部恐龍在 Slot 0/1，刻意留空中央聚光位 Slot 2 給引導小手
             const unlocked = Array.isArray(app.save.unlockedDinos) ? app.save.unlockedDinos : [];
             const beat = unlocked.find((id) => getDinoById(id)?.role === "beat") || unlocked[0];
-            const melody = unlocked.find((id) => getDinoById(id)?.role === "melody" && id !== beat) || unlocked[1];
-            const bass = unlocked.find((id) => getDinoById(id)?.role === "bass" && id !== beat && id !== melody) || unlocked[2];
-            if (beat) app.mixer.assignSlot(1, beat);
-            if (melody) app.mixer.assignSlot(2, melody);
-            if (bass) app.mixer.assignSlot(3, bass);
+            const bass = unlocked.find((id) => getDinoById(id)?.role === "bass" && id !== beat) || unlocked[1];
+            if (beat) app.mixer.assignSlot(0, beat);
+            if (bass) app.mixer.assignSlot(1, bass);
         }
 
         const v = app.save.volumes || {};
@@ -343,12 +342,23 @@ function bootstrap() {
 
     const buildUi = () => {
         try {
+            app.onDockModeChange = (mode) => {
+                const stage = app.getStage();
+                if (stage && typeof stage.setHatTargetMode === "function") {
+                    stage.setHatTargetMode(mode === "hats");
+                }
+            };
             app.dock = createToyDock(uiRoot, app);
             app.worldToys = createWorldToysBar(uiRoot, app);
+            app.worldBar = app.worldToys;
             app.parentGate = createParentGate(uiRoot, app);
             app.stickerBook = createStickerBookModal(uiRoot, app);
             app.gamepad = createGamepadCursor({
-                onShuffle: () => {
+                onA: () => {
+                    // A 鍵模擬點擊（由 gamepad-cursor 派發），此處補上彈跳音效
+                    app.toySfx.boing();
+                },
+                onX: () => {
                     const unlocked = app.save && Array.isArray(app.save.unlockedDinos) ? app.save.unlockedDinos : [];
                     app.mixer.shuffleBand(unlocked);
                     if (!app.mixer.isPlaying()) app.mixer.start();
@@ -356,7 +366,7 @@ function bootstrap() {
                     if (app.dock) app.dock.render();
                     app.toySfx.boing();
                 },
-                onMeteor: () => app.summonMeteorShower()
+                onY: () => app.summonMeteorShower()
             });
             app.gamepad.start();
         } catch {
@@ -366,6 +376,24 @@ function bootstrap() {
         wireGameplay();
         app.restoreFromSave();
         app.syncSlots();
+
+        // 首次進場 3 秒無字引導小手（之後不再打擾）
+        try {
+            const onboarded = typeof localStorage !== "undefined" && localStorage.getItem("mumu_toybox_onboarded_v1") === "1";
+            const stage = app.getStage();
+            if (!onboarded && stage && typeof stage.showOnboardingHand === "function") {
+                stage.showOnboardingHand();
+                const dismiss = () => {
+                    if (app.getStage()) app.getStage().dismissOnboardingHand();
+                    window.removeEventListener("pointerdown", dismiss);
+                    window.removeEventListener("keydown", dismiss);
+                };
+                window.addEventListener("pointerdown", dismiss, { once: true });
+                window.addEventListener("keydown", dismiss, { once: true });
+            }
+        } catch {
+            // 引導失敗不影響遊戲
+        }
     };
 
     if (document.readyState === "loading") {

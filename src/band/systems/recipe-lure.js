@@ -53,6 +53,8 @@ export function createRecipeLure(options) {
     /** @type {string|null} */
     let targetId = null;
     let progress = 0;
+    /** 連戳破殼次數（0–3）。 */
+    let crackTaps = 0;
 
     /**
      * 取得已解鎖 id 集合。
@@ -94,6 +96,7 @@ export function createRecipeLure(options) {
         if (!dino) return;
         targetId = null;
         progress = 0;
+        crackTaps = 0;
         if (typeof options?.onHatch === "function") {
             try {
                 options.onHatch(dino);
@@ -129,6 +132,7 @@ export function createRecipeLure(options) {
             if (!currentStillValid) {
                 targetId = matches[0].id;
                 progress = 0;
+                crackTaps = 0;
             }
 
             const dino = getDinoById(targetId);
@@ -165,14 +169,37 @@ export function createRecipeLure(options) {
         },
         /**
          * 取得目前引誘目標。
-         * @returns {{ dinoId: string, progress: number, required: number, seconds: number }|null}
+         * @returns {{ dinoId: string, progress: number, required: number, seconds: number, crackStage: number, readyToHatch: boolean }|null}
          */
         getActiveTarget: () => {
             if (!targetId) return null;
             const dino = getDinoById(targetId);
             if (!dino || !dino.recipe) return null;
             const required = dino.recipe.lureSeconds || 60;
-            return { dinoId: dino.id, progress: Math.min(1, progress / required), required, seconds: progress };
+            return {
+                dinoId: dino.id,
+                progress: Math.min(1, progress / required),
+                required,
+                seconds: progress,
+                crackStage: crackTaps,
+                readyToHatch: true
+            };
+        },
+        /**
+         * 戳一下「已全條件達成」的蛋：累積 1 → 2 → 3，第 3 戳直接孵化。
+         * @returns {{ stage: number, hatched: boolean }}
+         */
+        tapReadyEgg: () => {
+            if (destroyed || !targetId) return { stage: 0, hatched: false };
+            const dino = getDinoById(targetId);
+            if (!dino || !dino.recipe) return { stage: 0, hatched: false };
+            crackTaps = Math.min(3, crackTaps + 1);
+            if (crackTaps >= 3) {
+                const id = targetId;
+                hatch(id);
+                return { stage: 3, hatched: true };
+            }
+            return { stage: crackTaps, hatched: false };
         },
         /**
          * 無完全命中目標時，推薦最接近當前世界狀態的未解鎖恐龍（供學齡前看圖孵蛋泡泡顯示）。

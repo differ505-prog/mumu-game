@@ -6,9 +6,15 @@
  * 達成的條件泡泡立刻亮起暖金色並加上綠色打勾；全部達成後蛋加速搖晃與發光。
  *
  * 匯出契約：
- * `updateState(targetInfo, worldState)`、`wobble()`、`playHatch(onDone)`、`destroy()`。
+ * `updateState(targetInfo, worldState)`、`wobble()`、`playHatch(onDone)`、
+ * `setCrackStage(stage)`、`setReadyToHatch(ready)`、`destroy()`。
  *
  * 設計鐵律：所有子元件一律使用相對座標 `(0, 0)`；零文字。
+ *
+ * 選項：
+ * - `onPoke()`：戳蛋回呼。
+ * - `onBubbleHint(icon)`：戳中未達成泡泡時回呼（例如 `"theme:dino-valley"`、`"role:beat"`），
+ *   由外層負責閃燈指路。
  */
 
 import { ROLE_COLORS, INK_COLOR } from "../data/config.js";
@@ -20,14 +26,14 @@ const BUBBLE_SIZE = 44;
 /** 泡泡間距（px）。 */
 const BUBBLE_GAP = 52;
 
-/** 生態圖示顏色。 */
+/** 生態圖示顏色（與 `toy-icons.js` 世界球同一套語言：雪屋／大樹／水晶）。 */
 const THEME_STYLE = {
-    "snow-night": { color: 0xbfe3ff, shape: "snowflake" },
+    "snow-night": { color: 0xbfe3ff, shape: "cabin" },
     "dino-valley": { color: 0x6fbf73, shape: "tree" },
     "crystal-bay": { color: 0xbae6fd, shape: "crystal" }
 };
 
-/** 道具圖示顏色。 */
+/** 道具圖示顏色（營火與左上角營火球一致的雙層圓潤火苗）。 */
 const PROP_STYLE = {
     campfire: { color: 0xff9f45, shape: "flame" },
     "star-tree": { color: 0xfff3b0, shape: "starTree" },
@@ -47,7 +53,7 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
      * @param {any} scene
      * @param {number} x
      * @param {number} y
-     * @param {{ onPoke?: () => void }} [options]
+     * @param {{ onPoke?: () => void, onBubbleHint?: (icon: string) => void }} [options]
      */
     constructor(scene, x, y, options) {
         super(scene, x, y);
@@ -63,6 +69,10 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
         this.bubbleGfx = scene.add.graphics();
         /** @type {any} */
         this.checkGfx = scene.add.graphics();
+        /** @type {any} 蛋殼裂痕層 */
+        this.crackGfx = scene.add.graphics();
+        /** @type {any} 「點這裡」小手層 */
+        this.handGfx = scene.add.graphics();
         /** @type {string|null} */
         this.targetId = null;
         this.progress = 0;
@@ -70,13 +80,26 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
         this.lastBubbleKey = "";
         this.conditions = [];
         this.hatching = false;
+        this.crackStage = 0;
+        this.readyToHatch = false;
+        /** @type {any} */
+        this.handTween = null;
         /** @type {(() => void)|null} */
         this.onPoke = options && typeof options.onPoke === "function" ? options.onPoke : null;
+        /** @type {((icon: string) => void)|null} */
+        this.onBubbleHint = options && typeof options.onBubbleHint === "function" ? options.onBubbleHint : null;
 
-        this.add([this.eggGlow, this.eggGfx, this.ringGfx, this.bubbleGfx, this.checkGfx]);
-        this.setSize(76, 76);
-        this.setInteractive({ useHandCursor: true });
-        this.on("pointerdown", () => {
+        this.add([this.eggGlow, this.eggGfx, this.ringGfx, this.bubbleGfx, this.checkGfx, this.crackGfx, this.handGfx]);
+        this.setSize(188, 160);
+        this.setInteractive(new Phaser.Geom.Rectangle(-94, -112, 188, 160), Phaser.Geom.Rectangle.Contains);
+        if (this.input) this.input.cursor = "pointer";
+        this.on("pointerdown", (pointer) => {
+            // 先判斷是否戳中某一顆「未達成」條件泡泡 → 指路；否則視為戳蛋
+            const hit = this.hitUndoneBubble(pointer);
+            if (hit && this.onBubbleHint) {
+                this.onBubbleHint(hit.icon);
+                return;
+            }
             this.wobble();
             if (this.onPoke) this.onPoke();
         });
@@ -140,10 +163,45 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
             this.lastBubbleKey = bubbleKey;
             this.drawBubbles();
         }
+        if (prevTarget !== this.targetId) {
+            this.setCrackStage(0);
+        }
         if (prevTarget !== this.targetId || Math.abs(this.progress - this.lastDrawn) >= 0.01) {
             this.lastDrawn = this.progress;
             this.drawRing();
         }
+
+        // 全部條件達成 → 顯示小手並催促孵化
+        const allDone = this.conditions.length > 0 && this.conditions.every((c) => c.done);
+        if (allDone !== this.readyToHatch) this.setReadyToHatch(allDone);
+    }
+
+    /**
+     * 判斷點擊是否落在某顆「未達成」條件泡泡上。
+     * @param {any} pointer
+     * @returns {{ icon: string }|null}
+     */
+    hitUndoneBubble(pointer) {
+        if (!pointer || this.conditions.length === 0) return null;
+        const rawX = Number(pointer.worldX ?? pointer.x);
+        const rawY = Number(pointer.worldY ?? pointer.y);
+        const sx = this.scaleX || 1;
+        const sy = this.scaleY || 1;
+        const px = (rawX - this.x) / sx;
+        const py = (rawY - this.y) / sy;
+        const count = this.conditions.length;
+        const startX = -((count - 1) * BUBBLE_GAP) / 2;
+        const radius = BUBBLE_SIZE / 2 + 6;
+        for (let i = 0; i < count; i++) {
+            const cond = this.conditions[i];
+            if (cond.done) continue;
+            const bx = startX + i * BUBBLE_GAP;
+            const by = -78;
+            const dx = px - bx;
+            const dy = py - by;
+            if (dx * dx + dy * dy <= radius * radius) return { icon: cond.icon };
+        }
+        return null;
     }
 
     /**
@@ -270,9 +328,21 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
             g.fillTriangle(cx - 8, cy + 11, cx - 3, cy - 12, cx + 3, cy + 11);
             g.fillTriangle(cx + 1, cy + 11, cx + 7, cy - 6, cx + 11, cy + 11);
         } else if (shape === "flame") {
-            g.fillTriangle(cx - 9, cy + 10, cx + 9, cy + 10, cx, cy - 14);
+            // 雙層圓潤火苗（與左上角營火球一致）
+            g.fillStyle(color, 1);
+            g.fillCircle(cx, cy + 3, 10);
+            g.fillTriangle(cx - 9, cy + 6, cx + 9, cy + 6, cx, cy - 14);
             g.fillStyle(0xffd166, 1);
-            g.fillTriangle(cx - 5, cy + 10, cx + 5, cy + 10, cx, cy - 4);
+            g.fillCircle(cx, cy + 5, 5.5);
+            g.fillTriangle(cx - 5, cy + 6, cx + 5, cy + 6, cx, cy - 4);
+        } else if (shape === "cabin") {
+            // 雪屋：三角屋頂＋暖黃窗戶（與世界球一致，絕不與雪花撞圖）
+            g.fillStyle(0xfff9ed, 1);
+            g.fillRoundedRect(cx - 10, cy - 2, 20, 13, 2);
+            g.fillStyle(0xffd166, 1);
+            g.fillTriangle(cx - 13, cy - 1, cx + 13, cy - 1, cx, cy - 14);
+            g.fillStyle(0xff9f45, 1);
+            g.fillRect(cx - 4, cy + 2, 6, 7);
         } else if (shape === "starTree") {
             g.fillTriangle(cx - 9, cy + 11, cx + 9, cy + 11, cx, cy - 6);
             g.fillStyle(0xfff3b0, 1);
@@ -339,6 +409,102 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
     }
 
     /**
+     * 設定蛋殼裂痕階段（0 = 無裂痕、1 = 第一道、2 = 大裂痕透金光、3 = 破殼）。
+     * @param {number} stage
+     * @returns {void}
+     */
+    setCrackStage(stage) {
+        if (this.hatching) return;
+        const next = Math.max(0, Math.min(3, Math.round(Number(stage) || 0)));
+        if (next === this.crackStage && next < 3) return;
+        this.crackStage = next;
+        this.drawCracks();
+        if (next >= 3) this.playHatch();
+    }
+
+    /**
+     * 全部條件達成：顯示蛋右側上下輕點的小手並加快歡快跳動。
+     * @param {boolean} ready
+     * @returns {void}
+     */
+    setReadyToHatch(ready) {
+        const on = ready === true;
+        if (on === this.readyToHatch) return;
+        this.readyToHatch = on;
+        this.drawHand();
+        if (this.handTween) {
+            this.handTween.stop();
+            this.handTween = null;
+        }
+        if (on && !this.hatching) {
+            this.handTween = this.scene.tweens.add({
+                targets: this.handGfx,
+                y: { from: 0, to: -8 },
+                alpha: { from: 1, to: 0.6 },
+                duration: 420,
+                yoyo: true,
+                repeat: -1,
+                ease: "Sine.easeInOut"
+            });
+        }
+    }
+
+    /**
+     * 繪製蛋殼裂痕。
+     * @returns {void}
+     */
+    drawCracks() {
+        const g = this.crackGfx;
+        g.clear();
+        if (this.crackStage <= 0) return;
+        g.lineStyle(3, INK_COLOR, 1);
+        g.beginPath();
+        g.moveTo(-14, -18);
+        g.lineTo(-6, -8);
+        g.lineTo(-12, 0);
+        g.lineTo(-4, 10);
+        g.strokePath();
+        if (this.crackStage >= 2) {
+            // 大裂痕透出暖金光芒
+            g.fillStyle(0xffd166, 0.55);
+            g.fillTriangle(-10, -6, 6, 2, -6, 16);
+            g.lineStyle(3, INK_COLOR, 1);
+            g.beginPath();
+            g.moveTo(4, -22);
+            g.lineTo(10, -10);
+            g.lineTo(4, -2);
+            g.lineTo(12, 8);
+            g.strokePath();
+        }
+    }
+
+    /**
+     * 繪製「點這裡」暖白小手。
+     * @returns {void}
+     */
+    drawHand() {
+        const g = this.handGfx;
+        g.clear();
+        if (!this.readyToHatch) return;
+        const cx = 34;
+        const cy = 6;
+        g.fillStyle(0xfffaf0, 1);
+        g.lineStyle(2, INK_COLOR, 0.9);
+        // 手掌 + 4 根手指 + 大拇指（圓潤繪本風）
+        g.fillRoundedRect(cx - 7, cy - 2, 14, 16, 6);
+        g.strokeRoundedRect(cx - 7, cy - 2, 14, 16, 6);
+        for (let i = 0; i < 3; i++) {
+            g.fillRoundedRect(cx - 6 + i * 4.5, cy - 12, 3.6, 12, 1.8);
+            g.strokeRoundedRect(cx - 6 + i * 4.5, cy - 12, 3.6, 12, 1.8);
+        }
+        g.fillRoundedRect(cx - 10, cy + 2, 4, 8, 2);
+        g.strokeRoundedRect(cx - 10, cy + 2, 4, 8, 2);
+        // 金色微光圓點
+        g.fillStyle(0xffd166, 0.8);
+        g.fillCircle(cx, cy + 22, 3);
+    }
+
+    /**
      * 孵化演出：蛋裂開、噴出彩色氣球。
      * @param {() => void} [onDone]
      * @returns {void}
@@ -346,6 +512,7 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
     playHatch(onDone) {
         if (this.hatching) return;
         this.hatching = true;
+        this.setReadyToHatch(false);
         const scene = this.scene;
         scene.tweens.add({
             targets: this,
@@ -379,6 +546,10 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
      */
     destroy() {
         if (this.scene) this.scene.tweens.killTweensOf(this);
+        if (this.handTween) {
+            this.handTween.stop();
+            this.handTween = null;
+        }
         this.bubbles.length = 0;
         super.destroy();
     }

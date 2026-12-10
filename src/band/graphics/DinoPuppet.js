@@ -64,6 +64,10 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         /** @type {string|null} */
         this.hatId = null;
         this.spotlight = false;
+        /** @type {any} 帽子瞄準光環 */
+        this.hatTargetGfx = null;
+        /** @type {any} */
+        this.hatTargetTween = null;
         /** @type {any[]} */
         this.particles = [];
 
@@ -122,6 +126,11 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         this.hatGfx = scene.add.graphics();
         this.drawHat();
 
+        // 帽子瞄準光環（頭頂，帽子模式時呼吸發光）
+        this.hatTargetGfx = scene.add.graphics();
+        this.hatTargetGfx.setPosition(0, -64);
+        this.hatTargetGfx.setAlpha(0);
+
         // 排隊倒數光環
         this.ringGfx = scene.add.graphics();
         this.ringGfx.lineStyle(3, this.roleColor, 0.9);
@@ -129,7 +138,7 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         this.ringGfx.setAlpha(0);
 
         // 組裝（全部相對座標）
-        this.add([this.shadow, this.spotGfx, this.glowGfx, this.bodyGfx, this.headGfx, this.eyeL, this.eyeR, this.eyeHighlights, this.cheekL, this.cheekR, this.instrumentGfx, this.hatGfx, this.ringGfx]);
+        this.add([this.shadow, this.spotGfx, this.glowGfx, this.bodyGfx, this.headGfx, this.eyeL, this.eyeR, this.eyeHighlights, this.cheekL, this.cheekR, this.instrumentGfx, this.hatGfx, this.hatTargetGfx, this.ringGfx]);
 
         if (this.interactive) {
             this.setSize(72, 88);
@@ -615,6 +624,40 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
             g.fillStyle(0xffd166, 1);
             g.fillCircle(0, top, 4);
         }
+    }
+
+    /**
+     * 帽子模式：頭頂瞄準光環開關。
+     * @param {boolean} enabled
+     * @returns {void}
+     */
+    setHatTarget(enabled) {
+        const on = enabled === true;
+        if (!this.active) return;
+        if (this.hatTargetTween) {
+            this.hatTargetTween.stop();
+            this.hatTargetTween = null;
+        }
+        if (!on) {
+            this.hatTargetGfx.setAlpha(0);
+            return;
+        }
+        this.hatTargetGfx.clear();
+        this.hatTargetGfx.lineStyle(4, 0xffd166, 0.95);
+        this.hatTargetGfx.strokeCircle(0, 0, 26);
+        this.hatTargetGfx.lineStyle(2, 0xfff3b0, 0.6);
+        this.hatTargetGfx.strokeCircle(0, 0, 34);
+        this.hatTargetGfx.setAlpha(1);
+        this.hatTargetTween = this.scene.tweens.add({
+            targets: this.hatTargetGfx,
+            scaleX: { from: 0.92, to: 1.1 },
+            scaleY: { from: 0.92, to: 1.1 },
+            alpha: { from: 1, to: 0.6 },
+            duration: 720,
+            yoyo: true,
+            repeat: -1,
+            ease: "Sine.easeInOut"
+        });
     }
 
     /**
