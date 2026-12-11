@@ -170,6 +170,7 @@ export default {
   "parent.barMode": "デスクバーモード",
   "parent.close": "保護者エリアを閉じる",
   "parent.privacy": "プライバシーポリシー",
+  "parent.replayIntro": "オープニングをもう一度",
   "parent.reset": "進行状況をリセット",
   "parent.resetConfirm": "もう一度押すとリセット確定",
   "parent.terms": "利用規約",

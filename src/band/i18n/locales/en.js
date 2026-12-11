@@ -170,6 +170,7 @@ export default {
   "parent.barMode": "Desk bar mode",
   "parent.close": "Close parent area",
   "parent.privacy": "Privacy Policy",
+  "parent.replayIntro": "Replay Intro Story",
   "parent.reset": "Reset progress",
   "parent.resetConfirm": "Tap again to confirm reset",
   "parent.terms": "Terms of Service",

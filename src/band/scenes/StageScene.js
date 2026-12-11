@@ -169,6 +169,7 @@ export default class StageScene extends Phaser.Scene {
         this.checkMilestones();
 
         // 看圖孵蛋泡泡：先建立視覺物件（由 gameplay-wiring 每幀更新條件）
+        this.eggNest = this.add.graphics().setDepth(27);
         this.bubbleView = new EggBubbleView(this, 0, 0, {
             onPoke: () => {
                 this.playToySfx("eggCrack");
@@ -185,23 +186,7 @@ export default class StageScene extends Phaser.Scene {
         if (!introSeen) {
             this.time.delayedCall(600, () => {
                 if (!this.scene || !this.scene.isActive()) return;
-                const app = window.bandApp;
-                this.coldOpen = playColdOpen(this, {
-                    toySfx: app ? app.toySfx : null,
-                    onDone: () => {
-                        this.coldOpen = null;
-                        if (app && typeof app.persist === "function") app.persist();
-                        // Cold Open 結束才啟動合奏（首次互動已解鎖 AudioContext 時）
-                        try {
-                            if (app && app.mixer && !app.mixer.isPlaying()) {
-                                app.mixer.start();
-                                if (app.dock) app.dock.render();
-                            }
-                        } catch {
-                            // 音訊啟動失敗不影響遊玩
-                        }
-                    }
-                });
+                this.playColdOpenStory();
             });
         } else {
             try {
@@ -214,7 +199,32 @@ export default class StageScene extends Phaser.Scene {
     }
 
     /**
-     * 定位孵蛋泡泡（左側草地）。
+     * 播放 12 秒 Cold Open（首次進場或家長專區重看）。
+     * @returns {void}
+     */
+    playColdOpenStory() {
+        if (!this.scene || !this.scene.isActive() || this.coldOpen) return;
+        const app = window.bandApp;
+        this.coldOpen = playColdOpen(this, {
+            toySfx: app ? app.toySfx : null,
+            onDone: () => {
+                this.coldOpen = null;
+                if (app && typeof app.persist === "function") app.persist();
+                // Cold Open 結束才啟動合奏（首次互動已解鎖 AudioContext 時）
+                try {
+                    if (app && app.mixer && !app.mixer.isPlaying()) {
+                        app.mixer.start();
+                        if (app.dock) app.dock.render();
+                    }
+                } catch {
+                    // 音訊啟動失敗不影響遊玩
+                }
+            }
+        });
+    }
+
+    /**
+     * 定位孵蛋泡泡（降落至地面暖窩）。
      * @returns {void}
      */
     layoutBubbleView() {
@@ -222,14 +232,48 @@ export default class StageScene extends Phaser.Scene {
         const w = this.scale.width;
         const gy = this.groundY();
         if (w < MOBILE_BREAKPOINT) {
-            this.bubbleView.setScale(0.86);
-            this.bubbleView.setPosition(w / 2, Math.max(198, gy - 238));
+            this.bubbleView.setScale(0.8);
+            this.bubbleView.setPosition(w / 2, gy - 26);
         } else {
             this.bubbleView.setScale(1);
             const x = Math.max(108, Math.min(w * 0.11, 148));
-            this.bubbleView.setPosition(x, gy - 122);
+            this.bubbleView.setPosition(x, gy - 36);
         }
         this.bubbleView.setDepth(28);
+        this.drawEggNest();
+    }
+
+    /**
+     * 在蛋下方繪製暖草／雪窩。
+     * @returns {void}
+     */
+    drawEggNest() {
+        if (!this.bubbleView || !this.eggNest) return;
+        const g = this.eggNest;
+        g.clear();
+        g.setPosition(this.bubbleView.x, this.bubbleView.y + 44);
+        g.fillStyle(0x5b4636, 0.9);
+        g.fillEllipse(0, 6, 92, 26);
+        g.fillStyle(0x8c6b4f, 1);
+        g.fillEllipse(0, 2, 84, 22);
+        g.fillStyle(0xd8b98a, 1);
+        g.fillEllipse(-14, 0, 30, 12);
+        g.fillEllipse(14, 2, 30, 12);
+        g.fillEllipse(0, -4, 34, 12);
+        g.fillStyle(0xfff3b0, 0.85);
+        g.fillCircle(-24, -2, 3);
+        g.fillCircle(22, 0, 3);
+        g.fillCircle(0, 6, 2.6);
+    }
+
+    /**
+     * 流星按鈕呼吸發亮（引導嘴饞蛋去抓軟糖）。
+     * @returns {void}
+     */
+    pulseMeteorStar() {
+        if (!this.meteorStar || !this.meteorStar.gfx) return;
+        const gfx = this.meteorStar.gfx;
+        this.tweens.add({ targets: gfx, scale: { from: 1, to: 1.35 }, duration: 420, yoyo: true, repeat: 3, ease: "Sine.easeInOut" });
     }
 
     /**
@@ -597,11 +641,19 @@ export default class StageScene extends Phaser.Scene {
             view.ring.setPosition(p.x, p.y + 26);
             view.zone.setPosition(p.x, p.y + 8);
             view.glow.clear();
-            view.glow.fillStyle(0xffffff, view.hovered ? 0.3 : 0.14);
-            view.glow.fillEllipse(0, 0, 96, 30);
+            // 暖木紋／奶油金地墊＋柔和投影（高對比好認）
+            view.glow.fillStyle(0x2d1e15, 0.18);
+            view.glow.fillEllipse(0, 4, 100, 32);
+            view.glow.fillStyle(0xffd166, view.hovered ? 0.5 : 0.34);
+            view.glow.fillEllipse(0, 0, 100, 30);
+            view.glow.fillStyle(0xfff3b0, view.hovered ? 0.55 : 0.35);
+            view.glow.fillEllipse(0, -2, 84, 20);
+            view.glow.lineStyle(2, 0xb07a3f, 0.6);
+            view.glow.lineBetween(-36, 2, 36, 2);
+            view.glow.lineBetween(-30, -4, 30, -4);
             view.ring.clear();
-            view.ring.lineStyle(3, view.hovered ? 0xffd166 : 0xffffff, view.hovered ? 0.95 : 0.5);
-            view.ring.strokeEllipse(0, 0, 88, 26);
+            view.ring.lineStyle(3, view.hovered ? 0xffd166 : 0xfff3b0, view.hovered ? 0.95 : 0.7);
+            view.ring.strokeEllipse(0, 0, 92, 26);
         }
     }
 
@@ -619,7 +671,7 @@ export default class StageScene extends Phaser.Scene {
         ];
         for (const prop of props) {
             const gfx = this.add.graphics();
-            const zone = this.add.zone(0, 0, 76, 76).setInteractive({ useHandCursor: true });
+            const zone = this.add.zone(0, 0, 96, 96).setInteractive({ useHandCursor: true });
             zone.setName("prop-" + prop.id);
             zone.on("pointerdown", () => this.onPropClick(prop.id));
             // 營火／提燈可拖近恐龍蛋取暖
@@ -644,11 +696,12 @@ export default class StageScene extends Phaser.Scene {
     drawProps() {
         const gy = this.groundY();
         const w = this.scale.width;
-        const propLeft = w < MOBILE_BREAKPOINT ? 24 : Math.max(48, w * 0.055);
+        const propLeft = w < MOBILE_BREAKPOINT ? 52 : Math.max(68, w * 0.065);
+        const propRight = w < MOBILE_BREAKPOINT ? w - 52 : Math.min(w - 68, w * 0.92);
         const positions = {
-            campfire: { x: propLeft, y: gy - 14 },
-            "star-tree": { x: w * 0.93, y: gy - 18 },
-            "dino-egg": { x: w * 0.93, y: gy - 22 },
+            campfire: { x: propLeft, y: gy - 18 },
+            "star-tree": { x: propRight, y: gy - 22 },
+            "dino-egg": { x: propRight, y: gy - 24 },
             lantern: { x: propLeft, y: gy - 24 }
         };
         this.propHomes = positions;
@@ -677,6 +730,8 @@ export default class StageScene extends Phaser.Scene {
     drawPropShape(g, kind) {
         const ink = 0x2d1e15;
         g.lineStyle(3, ink, 1);
+        g.save();
+        g.scaleCanvas(2.2, 2.2);
         if (kind === "campfire") {
             g.fillStyle(0x8c4a2f, 1);
             g.fillTriangle(-18, 18, 18, 18, 0, -12);
@@ -711,6 +766,7 @@ export default class StageScene extends Phaser.Scene {
             g.fillRoundedRect(-8, -14, 16, 16, 4);
             g.strokeRoundedRect(-8, -14, 16, 16, 4);
         }
+        g.restore();
     }
 
     /**
@@ -1066,6 +1122,13 @@ export default class StageScene extends Phaser.Scene {
             if (hatId) app.save.dinoHats[dinoId] = hatId;
             else delete app.save.dinoHats[dinoId];
             if (typeof app.persist === "function") app.persist();
+            // 成就：變裝帽統計（場上同時不重複帽子數）
+            if (app.tracker) {
+                const hats = Object.values(app.save.dinoHats || {});
+                const unique = new Set(hats).size;
+                app.tracker.add("hatsChanged", 1);
+                if (unique >= 6) app.tracker.set("hatsChanged", Math.max(6, unique));
+            }
         }
         this.playToySfx("hatPop");
         this.emitEvent("hat-changed", { dinoId, hatId });
@@ -1098,6 +1161,7 @@ export default class StageScene extends Phaser.Scene {
             }
         });
         this.emitEvent("theme-changed", theme);
+        this.syncAmbience();
     }
 
     /**
@@ -1109,6 +1173,18 @@ export default class StageScene extends Phaser.Scene {
         if (!WEATHERS[weatherId]) return;
         this.startWeather(weatherId);
         this.emitEvent("weather-changed", weatherId);
+        this.syncAmbience();
+    }
+
+    /**
+     * 同步環境音場（場景／天氣切換時平滑交叉淡化）。
+     * @returns {void}
+     */
+    syncAmbience() {
+        const mixer = typeof window !== "undefined" && window.bandApp ? window.bandApp.mixer : null;
+        if (mixer && typeof mixer.setEnvironment === "function") {
+            mixer.setEnvironment(this.themeId || "snow-night", this.weatherId || "snow");
+        }
     }
 
     /**
@@ -1148,7 +1224,8 @@ export default class StageScene extends Phaser.Scene {
             }
             if (existing && existing.dino.id === dino.id) {
                 existing.setMood(state.status === "queued" ? "queued" : state.status === "active" ? "playing" : "idle");
-                existing.setAlpha(state.muted ? 0.45 : 1);
+                if (typeof existing.setDimmed === "function") existing.setDimmed(state.muted === true);
+                else existing.setAlpha(state.muted ? 0.45 : 1);
                 continue;
             }
             if (existing) existing.destroy();
@@ -1158,7 +1235,8 @@ export default class StageScene extends Phaser.Scene {
             const puppet = new DinoPuppet(this, positions[i].x, positions[i].y, dino, { scale: puppetScale, interactive: true });
             puppet.setDepth(10 + i);
             puppet.setMood(state.status === "queued" ? "queued" : state.status === "active" ? "playing" : "idle");
-            puppet.setAlpha(state.muted ? 0.45 : 1);
+            if (typeof puppet.setDimmed === "function") puppet.setDimmed(state.muted === true);
+            else puppet.setAlpha(state.muted ? 0.45 : 1);
             puppet.setData("dinoId", dino.id);
             puppet.setData("slotIndex", i);
             // 還原存檔中的變裝帽
@@ -1466,34 +1544,118 @@ export default class StageScene extends Phaser.Scene {
         const sound = { warm: "propChime", conductor: "hatPop", sleep: "snore", tall: "boing", drums: "thump", aurora: "starDing" }[kind];
         if (sound) this.playToySfx(sound, kind === "warm" ? "campfire" : undefined);
         const positions = this.slotPositions();
-        for (const puppet of [a, b]) {
-            const idx = puppet.getData ? puppet.getData("slotIndex") : -1;
-            const home = positions[idx] || { x: puppet.x, y: puppet.y };
-            this.tweens.add({
-                targets: puppet,
-                x: home.x + (puppet === a ? 14 : -14),
-                duration: 260,
-                yoyo: true,
-                ease: "Sine.easeInOut",
-                onComplete: () => { if (puppet.active) puppet.setPosition(home.x, home.y); }
-            });
-            this.tweens.add({
-                targets: puppet,
-                y: home.y - 12,
-                duration: 220,
-                yoyo: true,
-                repeat: 1,
-                ease: "Quad.easeOut",
-                onComplete: () => { if (puppet.active) puppet.y = home.y; }
-            });
-        }
+        const homeOf = (p) => positions[p.getData ? p.getData("slotIndex") : -1] || { x: p.x, y: p.y };
+        // 6 套明確不同的雙人小劇場
+        if (kind === "warm") this.actWarmDuet(a, b, homeOf);
+        else if (kind === "conductor") this.actConductorDuet(a, b, homeOf);
+        else if (kind === "drums") this.actDrumBattle(a, b, homeOf);
+        else if (kind === "sleep") this.actSleepDuet(a, b, homeOf);
+        else if (kind === "tall") this.actTallDuet(a, b, homeOf);
+        else this.actAuroraDuet(a, b, homeOf);
+    }
+
+    /**
+     * 在兩隻恐龍之間噴出彩色粒子。
+     * @param {any} a @param {any} b @param {number} color @param {number} [count]
+     * @returns {void}
+     */
+    chemistryBurst(a, b, color, count) {
         const cx = (a.x + b.x) / 2;
         const cy = Math.min(a.y, b.y) - 70;
-        const color = kind === "warm" ? 0xff9f45 : kind === "sleep" ? 0xc084fc : kind === "aurora" ? 0x7dd3fc : 0xffd166;
-        for (let i = 0; i < 8; i++) {
+        const n = count || 8;
+        for (let i = 0; i < n; i++) {
             const dot = this.add.circle(cx, cy, Phaser.Math.FloatBetween(3, 6), color, 0.9).setDepth(41);
             this.tweens.add({ targets: dot, x: cx + Phaser.Math.Between(-40, 40), y: cy - Phaser.Math.Between(20, 60), alpha: 0, duration: 700, ease: "Cubic.easeOut", onComplete: () => { if (dot.active) dot.destroy(); } });
         }
+    }
+
+    /**
+     * 火／冷取暖：互靠取暖、噴橘紅火花。
+     * @param {any} a @param {any} b @param {(p: any) => { x: number, y: number }} homeOf
+     * @returns {void}
+     */
+    actWarmDuet(a, b, homeOf) {
+        for (const [p, dir] of [[a, 1], [b, -1]]) {
+            const home = homeOf(p);
+            this.tweens.add({ targets: p, x: home.x + dir * 16, duration: 280, yoyo: true, hold: 300, ease: "Sine.easeInOut", onComplete: () => { if (p.active) p.setPosition(home.x, home.y); } });
+        }
+        this.chemistryBurst(a, b, 0xff9f45, 12);
+        this.time.delayedCall(360, () => this.chemistryBurst(a, b, 0xff7b72, 6));
+    }
+
+    /**
+     * 指揮家：領隊舉棒，夥伴立正跳。
+     * @param {any} a @param {any} b @param {(p: any) => { x: number, y: number }} homeOf
+     * @returns {void}
+     */
+    actConductorDuet(a, b, homeOf) {
+        const leader = a.dino && a.dino.id === "mumu-conductor" ? a : b;
+        const buddy = leader === a ? b : a;
+        const lh = homeOf(leader);
+        this.tweens.add({ targets: leader, y: lh.y - 26, duration: 200, yoyo: true, repeat: 2, ease: "Quad.easeOut", onComplete: () => { if (leader.active) leader.y = lh.y; } });
+        const bh = homeOf(buddy);
+        this.tweens.add({ targets: buddy, scaleX: buddy.baseScale * 1.12, scaleY: buddy.baseScale * 1.2, duration: 220, yoyo: true, repeat: 2, ease: "Back.easeOut", onComplete: () => { if (buddy.active) { buddy.setScale(buddy.baseScale); buddy.y = bh.y; } } });
+        this.chemistryBurst(a, b, 0xffd166, 8);
+    }
+
+    /**
+     * 雙鼓：互尬節奏、震地圈。
+     * @param {any} a @param {any} b @param {(p: any) => { x: number, y: number }} homeOf
+     * @returns {void}
+     */
+    actDrumBattle(a, b, homeOf) {
+        for (const [p, delay] of [[a, 0], [b, 160]]) {
+            const home = homeOf(p);
+            this.time.delayedCall(delay, () => {
+                if (!p.active) return;
+                this.tweens.add({ targets: p, scaleX: p.baseScale * 1.2, scaleY: p.baseScale * 0.85, duration: 110, yoyo: true, ease: "Quad.easeOut", onComplete: () => { if (p.active) { p.setScale(p.baseScale); p.y = home.y; } } });
+                const ring = this.add.circle(p.x, p.y + 40, 8, 0xff7b72, 0.4).setDepth(20);
+                this.tweens.add({ targets: ring, scale: 4, alpha: 0, duration: 500, ease: "Cubic.easeOut", onComplete: () => { if (ring.active) ring.destroy(); } });
+            });
+        }
+        this.chemistryBurst(a, b, 0xff7b72, 8);
+    }
+
+    /**
+     * 睡眠系：同步打哈欠冒粉愛心。
+     * @param {any} a @param {any} b @param {(p: any) => { x: number, y: number }} homeOf
+     * @returns {void}
+     */
+    actSleepDuet(a, b, homeOf) {
+        for (const p of [a, b]) {
+            const home = homeOf(p);
+            this.tweens.add({ targets: p, angle: { from: -6, to: 6 }, y: home.y - 6, duration: 600, yoyo: true, ease: "Sine.easeInOut", onComplete: () => { if (p.active) { p.setAngle(0); p.y = home.y; } } });
+        }
+        this.chemistryBurst(a, b, 0xffb3d9, 10);
+    }
+
+    /**
+     * 長頸龍與小矮龍：上下比高、摸頭。
+     * @param {any} a @param {any} b @param {(p: any) => { x: number, y: number }} homeOf
+     * @returns {void}
+     */
+    actTallDuet(a, b, homeOf) {
+        const tall = a.dino && a.dino.bodyType === "brachio" ? a : b;
+        const small = tall === a ? b : a;
+        const th = homeOf(tall);
+        const sh = homeOf(small);
+        this.tweens.add({ targets: tall, y: th.y - 40, duration: 320, yoyo: true, hold: 260, ease: "Sine.easeOut", onComplete: () => { if (tall.active) tall.y = th.y; } });
+        this.tweens.add({ targets: small, y: sh.y - 8, duration: 320, yoyo: true, hold: 260, ease: "Sine.easeOut", onComplete: () => { if (small.active) small.y = sh.y; } });
+        this.chemistryBurst(a, b, 0x7dd3fc, 8);
+    }
+
+    /**
+     * 極光雲：雙雲盪漾、極光波。
+     * @param {any} a @param {any} b @param {(p: any) => { x: number, y: number }} homeOf
+     * @returns {void}
+     */
+    actAuroraDuet(a, b, homeOf) {
+        for (const [p, dir] of [[a, -1], [b, 1]]) {
+            const home = homeOf(p);
+            this.tweens.add({ targets: p, x: home.x + dir * 22, angle: dir * 8, duration: 480, yoyo: true, ease: "Sine.easeInOut", onComplete: () => { if (p.active) { p.setPosition(home.x, home.y); p.setAngle(0); } } });
+        }
+        this.chemistryBurst(a, b, 0x7dd3fc, 12);
+        this.time.delayedCall(300, () => this.chemistryBurst(a, b, 0xc084fc, 6));
     }
 
     /**
@@ -1515,6 +1677,18 @@ export default class StageScene extends Phaser.Scene {
         const isCoolDino = (d) => [0x38bdf8, 0xbae6fd, 0xffffff, 0x8be9fd].includes(d.palette && d.palette.accent);
         if ((isWarmDino(a) && isCoolDino(b)) || (isWarmDino(b) && isCoolDino(a))) return "warm";
         return "warm";
+    }
+
+    /**
+     * 鎖定／解鎖舞台輸入（四幕派對過場期間）。
+     * @param {boolean} locked
+     * @returns {void}
+     */
+    setInputLocked(locked) {
+        const on = locked === true;
+        this.inputLocked = on;
+        if (this.input && typeof this.input.enabled !== "undefined") this.input.enabled = !on;
+        if (on) this.draggingPuppet = null;
     }
 
     /**
@@ -1590,6 +1764,10 @@ export default class StageScene extends Phaser.Scene {
     playDiscoEncore() {
         const app = window.bandApp;
         if (app && app.toySfx && typeof app.toySfx.fireworkPop === "function") app.toySfx.fireworkPop();
+        if (app && app.tracker && !this.discoEncoreCounted) {
+            this.discoEncoreCounted = true;
+            app.tracker.add("encoreCount", 1);
+        }
         this.burstParticles(0xc084fc, 30);
         for (const puppet of this.puppets) {
             if (puppet && puppet.active && typeof puppet.setMagicAura === "function") {
@@ -1602,7 +1780,7 @@ export default class StageScene extends Phaser.Scene {
     }
 
     /**
-     * 每幀：全場眼神追蹤（優先級：拖曳中 > 剛破殼 > 中央聚光位）。
+     * 每幀：全場眼神追蹤（優先級：拖曳中 > 中央聚光位 > 剛破殼）。
      * @returns {void}
      */
     update() {
@@ -1610,10 +1788,10 @@ export default class StageScene extends Phaser.Scene {
         let target = null;
         if (this.draggingPuppet && this.draggingPuppet.active) {
             target = { x: this.draggingPuppet.x, y: this.draggingPuppet.y - 20 };
-        } else if (this.newbornPuppet && this.newbornPuppet.active) {
-            target = { x: this.newbornPuppet.x, y: this.newbornPuppet.y - 10 };
         } else if (this.puppets[SPOTLIGHT_SLOT] && this.puppets[SPOTLIGHT_SLOT].active) {
             target = { x: this.puppets[SPOTLIGHT_SLOT].x, y: this.puppets[SPOTLIGHT_SLOT].y - 60 };
+        } else if (this.newbornPuppet && this.newbornPuppet.active) {
+            target = { x: this.newbornPuppet.x, y: this.newbornPuppet.y - 10 };
         }
         for (const puppet of this.puppets) {
             if (!puppet || !puppet.active) continue;

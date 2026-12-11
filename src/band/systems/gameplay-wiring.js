@@ -20,6 +20,7 @@ export function createGameplayWiring(app) {
     let starCatch = null;
     let lastFrame = 0;
     let lastBeaconAt = 0;
+    let soloSpotlightDone = false;
     let attachAttempts = 0;
     /** @type {any} */
     let attachTimer = 0;
@@ -158,12 +159,54 @@ export function createGameplayWiring(app) {
             app.tracker.set("maxBandSize", activeCount);
         }
 
-        if (stage && stage.events) {
+        /**
+     * 中央聚光位有恐龍演奏 → 累計 soloCount（只記一次）。
+     * @returns {void}
+     */
+    function countSpotlight() {
+        if (!app.tracker || !app.mixer || soloSpotlightDone) return;
+        const slots = app.mixer.getSlotsState();
+        const sp = slots[2];
+        if (sp && sp.dinoId && sp.status === "active" && !sp.muted) {
+            soloSpotlightDone = true;
+            app.tracker.add("soloCount", 1);
+        }
+    }
+
+    /**
+     * 防卡關：依目前未達成條件精準閃金（生態／天氣／道具球、聲部恐龍球、或流星按鈕）。
+     * @param {any} target
+     * @param {any} world
+     * @returns {void}
+     */
+    function flashUnmetCondition(target, world) {
+        const dino = target && target.dinoId ? getDinoById(target.dinoId) : null;
+        const recipe = dino && dino.recipe ? dino.recipe : null;
+        if (recipe) {
+            if (recipe.theme && world.theme !== recipe.theme) return onBubbleHint("theme:" + recipe.theme);
+            if (recipe.weather && world.weather !== recipe.weather) return onBubbleHint("weather:" + recipe.weather);
+            if (recipe.prop && world.prop !== recipe.prop) return onBubbleHint("prop:" + recipe.prop);
+            const roles = Array.isArray(recipe.requiredRoles) ? recipe.requiredRoles : [];
+            for (const role of roles) {
+                if (!world.activeRoles.includes(role)) return onBubbleHint("role:" + role);
+            }
+        }
+        // 嘴饞蛋：引導去抓流星軟糖（舞台流星按鈕在下一個 12 秒窗口呼吸發亮）
+        if (target && target.dramaKind === "hungry") {
+            if (stage && typeof stage.pulseMeteorStar === "function") stage.pulseMeteorStar();
+            if (app.dock && typeof app.dock.flashHint === "function") app.dock.flashHint();
+            return;
+        }
+        if (app.dock && typeof app.dock.flashHint === "function") app.dock.flashHint();
+    }
+
+    if (stage && stage.events) {
             stage.events.on("slot-drop", (payload) => {
                 if (!payload || !app.mixer) return;
                 app.mixer.assignSlot(payload.index, payload.dinoId);
                 if (!app.mixer.isPlaying()) app.mixer.start();
                 app.syncSlots();
+                countSpotlight();
                 if (app.dock && typeof app.dock.render === "function") app.dock.render();
             });
             stage.events.on("slot-swap", (payload) => {
@@ -172,6 +215,7 @@ export function createGameplayWiring(app) {
                     app.mixer.swapSlots(payload.from, payload.to);
                 }
                 app.syncSlots();
+                countSpotlight();
             });
             stage.events.on("slot-clear", (index) => {
                 if (typeof index !== "number" || !app.mixer) return;
@@ -221,12 +265,12 @@ export function createGameplayWiring(app) {
             if (typeof stage.updateBubble === "function") {
                 const target = lure.getActiveTarget() || (typeof lure.getSuggestedTarget === "function" ? lure.getSuggestedTarget(world) : null);
                 stage.updateBubble(target, world);
-                // 20 秒沒互動 → 左下播放球閃金指路（每個 dinoId 每 12 秒最多一次）
+                // 20 秒沒互動 → 精準閃亮目前未達成的道具／天氣／恐龍球（每 12 秒最多一次）
                 if (target && target.needsHintBeacon === true) {
                     const now = Date.now();
-                    if (now - lastBeaconAt >= 12000 && app.dock && typeof app.dock.flashHint === "function") {
+                    if (now - lastBeaconAt >= 12000) {
                         lastBeaconAt = now;
-                        app.dock.flashHint();
+                        flashUnmetCondition(target, world);
                     }
                 }
             }
@@ -284,7 +328,10 @@ export function createGameplayWiring(app) {
                 app.save.candiesFed = (Number(app.save.candiesFed) || 0) + 1;
                 if (typeof app.persist === "function") app.persist();
             }
-            if (app.tracker) app.tracker.add("candiesFed", 1);
+            if (app.tracker) {
+                app.tracker.add("candiesFed", 1);
+                app.tracker.add("magicBars", 8);
+            }
         });
 
         // 流星抓拍：Space 鍵觸發抓取；`C` 召喚流星雨
@@ -321,6 +368,10 @@ export function createGameplayWiring(app) {
         if (typeof icon !== "string") return;
         const [kind] = icon.split(":");
         if (app.toySfx) app.toySfx.boing();
+        if ((kind === "theme" || kind === "weather" || kind === "prop") && app.worldBar && typeof app.worldBar.flashCondition === "function") {
+            app.worldBar.flashCondition(kind, icon.slice(kind.length + 1));
+            return;
+        }
         if ((kind === "theme" || kind === "weather" || kind === "prop") && app.worldBar && typeof app.worldBar.highlightKind === "function") {
             app.worldBar.highlightKind(kind);
             return;

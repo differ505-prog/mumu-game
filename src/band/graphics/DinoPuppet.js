@@ -44,6 +44,16 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         this.magicAura = false;
         this.magicGfx = null;
         this.magicTween = null;
+        /** @type {any} */
+        this.feetGfx = null;
+        /** @type {any} */
+        this.feetTween = null;
+        /** @type {any} */
+        this.mouthGfx = null;
+        /** @type {any} */
+        this.eyeWhiteL = null;
+        /** @type {any} */
+        this.eyeWhiteR = null;
 
         /** @type {any} */
         this.shadow = null;
@@ -108,19 +118,25 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         this.headGfx = scene.add.graphics();
         this.drawHead(this.headGfx);
 
-        // 眼睛
-        this.eyeL = scene.add.ellipse(-9, -34, 7, 8, 0x2d1e15);
-        this.eyeR = scene.add.ellipse(9, -34, 7, 8, 0x2d1e15);
+        // 眼睛（白色眼眶＋瞳孔）：長頸龍頭部較高，臉部元件整體上移
+        const fy = this.dino.bodyType === "brachio" ? -51 : -34;
+        this.faceY = fy;
+        this.eyeWhiteL = scene.add.ellipse(-9, fy, 12, 13, 0xffffff, 0.95);
+        this.eyeWhiteR = scene.add.ellipse(9, fy, 12, 13, 0xffffff, 0.95);
+        this.eyeWhiteL.setOrigin(0.5);
+        this.eyeWhiteR.setOrigin(0.5);
+        this.eyeL = scene.add.ellipse(-9, fy, 7, 8, 0x2d1e15);
+        this.eyeR = scene.add.ellipse(9, fy, 7, 8, 0x2d1e15);
         this.eyeL.setOrigin(0.5);
         this.eyeR.setOrigin(0.5);
         this.eyeHighlights = scene.add.graphics();
         this.eyeHighlights.fillStyle(0xffffff, 0.85);
-        this.eyeHighlights.fillCircle(-10, -36, 1.8);
-        this.eyeHighlights.fillCircle(8, -36, 1.8);
+        this.eyeHighlights.fillCircle(-10, fy - 2, 1.8);
+        this.eyeHighlights.fillCircle(8, fy - 2, 1.8);
 
         // 腮紅
-        this.cheekL = scene.add.ellipse(-19, -25, 10, 6, 0xff9f9f, 0.5);
-        this.cheekR = scene.add.ellipse(19, -25, 10, 6, 0xff9f9f, 0.5);
+        this.cheekL = scene.add.ellipse(-19, fy + 9, 10, 6, 0xff9f9f, 0.5);
+        this.cheekR = scene.add.ellipse(19, fy + 9, 10, 6, 0xff9f9f, 0.5);
 
         // 樂器配件
         this.instrumentGfx = scene.add.graphics();
@@ -152,8 +168,17 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         this.magicGfx.lineStyle(2, 0xffd166, 0.8);
         this.magicGfx.strokeEllipse(0, 0, 96, 124);
 
+        // 嘴巴（獨奏歡唱時開啟）
+        this.mouthGfx = scene.add.ellipse(0, fy + 12, 10, 6, 0x7a2e2e, 0.9);
+        this.mouthGfx.setOrigin(0.5);
+        this.mouthGfx.setScale(0);
+
+        // 雙腳
+        this.feetGfx = scene.add.graphics();
+        this.drawFeet(this.feetGfx);
+
         // 組裝（全部相對座標）
-        this.add([this.shadow, this.spotGfx, this.glowGfx, this.bodyGfx, this.headGfx, this.eyeL, this.eyeR, this.eyeHighlights, this.cheekL, this.cheekR, this.instrumentGfx, this.hatGfx, this.hatTargetGfx, this.ringGfx, this.magicGfx]);
+        this.add([this.shadow, this.spotGfx, this.glowGfx, this.bodyGfx, this.headGfx, this.feetGfx, this.eyeWhiteL, this.eyeWhiteR, this.eyeL, this.eyeR, this.eyeHighlights, this.cheekL, this.cheekR, this.mouthGfx, this.instrumentGfx, this.hatGfx, this.hatTargetGfx, this.ringGfx, this.magicGfx]);
 
         if (this.interactive) {
             this.setSize(72, 88);
@@ -161,6 +186,25 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         }
 
         this.scheduleBlink();
+    }
+
+    /**
+     * 繪製一雙小腳。
+     * @param {any} g
+     * @returns {void}
+     */
+    drawFeet(g) {
+        const p = this.palette;
+        g.clear();
+        g.lineStyle(3, INK_COLOR, 1);
+        g.fillStyle(p.secondary, 1);
+        g.fillEllipse(-16, 46, 22, 12);
+        g.strokeEllipse(-16, 46, 22, 12);
+        g.fillEllipse(16, 46, 22, 12);
+        g.strokeEllipse(16, 46, 22, 12);
+        g.fillStyle(p.belly, 1);
+        g.fillEllipse(-16, 44, 12, 6);
+        g.fillEllipse(16, 44, 12, 6);
     }
 
     /**
@@ -333,22 +377,29 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
             g.fillCircle(0, 22, 3);
             g.fillCircle(18, 22, 3);
         } else if (inst === "soft-bass") {
-            // 低音琴
+            // 流線貝斯琴身＋琴頸（無深灰矩形方塊）
             g.fillStyle(p.secondary, 1);
-            g.fillRoundedRect(-34, 14, 40, 32, 8);
-            g.strokeRoundedRect(-34, 14, 40, 32, 8);
-            g.lineStyle(2, INK_COLOR, 0.6);
-            g.lineBetween(-28, 18, -28, 42);
-            g.lineBetween(-20, 18, -20, 42);
-            g.lineStyle(3, INK_COLOR, 1);
+            g.fillEllipse(-14, 30, 34, 26);
+            g.strokeEllipse(-14, 30, 34, 26);
+            g.fillEllipse(-14, 22, 22, 16);
+            g.strokeEllipse(-14, 22, 22, 16);
+            g.fillStyle(p.accent, 1);
+            g.fillCircle(-14, 24, 3.2);
+            g.fillStyle(p.secondary, 1);
+            g.fillRoundedRect(-4, -6, 6, 30, 3);
+            g.strokeRoundedRect(-4, -6, 6, 30, 3);
+            g.fillStyle(p.accent, 1);
+            g.fillCircle(1, -6, 4);
         } else if (inst === "marimba") {
-            // 馬林巴
-            g.fillStyle(p.secondary, 1);
-            g.fillRoundedRect(-30, 16, 60, 10, 4);
-            g.strokeRoundedRect(-30, 16, 60, 10, 4);
-            g.fillStyle(p.belly, 1);
+            // 木琴架：斜坡琴鍵＋兩根支架（無整片矩形）
+            g.lineStyle(3, INK_COLOR, 1);
+            g.lineBetween(-26, 34, -18, 14);
+            g.lineBetween(26, 34, 18, 14);
+            const keys = [p.belly, p.accent, p.belly, p.accent, p.belly];
             for (let i = 0; i < 5; i++) {
-                g.fillRect(-27 + i * 11, 16, 8, 8);
+                g.fillStyle(keys[i], 1);
+                g.fillRoundedRect(-26 + i * 11, 14 + (i % 2) * 3, 9, 8, 2);
+                g.strokeRoundedRect(-26 + i * 11, 14 + (i % 2) * 3, 9, 8, 2);
             }
         } else if (inst === "harp") {
             // 小豎琴
@@ -677,6 +728,24 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
     }
 
     /**
+     * 靜音顯示：整體調暗但不對子圖層套 alpha（避免半透明疊影）。
+     * @param {boolean} dimmed
+     * @returns {void}
+     */
+    setDimmed(dimmed) {
+        const on = dimmed === true;
+        if (!this.active) return;
+        // 純靠著色整體變暗：所有主圖層維持 alpha = 1，杜絕相鄰子圖層半透明疊影
+        const tint = on ? 0x8e99aa : 0xffffff;
+        const layers = [this.bodyGfx, this.headGfx, this.feetGfx, this.instrumentGfx, this.hatGfx];
+        for (const layer of layers) {
+            if (!layer) continue;
+            if (typeof layer.setAlpha === "function") layer.setAlpha(1);
+            if (typeof layer.setTint === "function") layer.setTint(tint);
+        }
+    }
+
+    /**
      * 開啟／關閉聚光燈獨奏模式。
      * @param {boolean} enabled
      * @returns {void}
@@ -695,6 +764,12 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
             this.spotGfx.fillTriangle(-34, 120, 34, 120, 0, -60);
             this.spotGfx.setAlpha(0);
             this.scene.tweens.add({ targets: this.spotGfx, alpha: 1, duration: 320, ease: "Sine.easeOut" });
+            // 歡唱嘴型＋愛心粒子
+            if (this.mouthGfx) {
+                this.mouthGfx.setScale(1);
+                this.scene.tweens.add({ targets: this.mouthGfx, scaleY: { from: 0.5, to: 1.2 }, duration: 300, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+            }
+            this.emitHeartParticles();
             this.scene.tweens.add({
                 targets: this,
                 scaleX: this.baseScale * SPOTLIGHT_SCALE,
@@ -703,6 +778,7 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
                 ease: "Back.easeOut"
             });
         } else {
+            if (this.mouthGfx) { this.scene.tweens.killTweensOf(this.mouthGfx); this.mouthGfx.setScale(0); }
             if (this.eyeL) this.eyeL.setScale(1, 1);
             if (this.eyeR) this.eyeR.setScale(1, 1);
             if (this.eyeHighlights) this.eyeHighlights.setAlpha(1);
@@ -728,27 +804,56 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
 
 
     /**
+     * 獨奏時噴出愛心粒子。
+     * @returns {void}
+     */
+    emitHeartParticles() {
+        if (!this.active) return;
+        for (let i = 0; i < 4; i++) {
+            const g = this.scene.add.graphics({ x: this.x + Phaser.Math.Between(-18, 18), y: this.y - 60 });
+            g.fillStyle(0xff9f9f, 1);
+            g.fillCircle(-4, 0, 5);
+            g.fillCircle(4, 0, 5);
+            g.fillTriangle(-9, 2, 9, 2, 0, 12);
+            g.setDepth(40);
+            this.scene.tweens.add({
+                targets: g,
+                y: g.y - Phaser.Math.Between(30, 60),
+                alpha: { from: 1, to: 0 },
+                scale: { from: 0.7, to: 1.25 },
+                duration: Phaser.Math.Between(700, 1100),
+                delay: i * 90,
+                ease: "Sine.easeOut",
+                onComplete: () => { if (g.active) g.destroy(); }
+            });
+        }
+    }
+
+    /**
      * 全場眼神追蹤：worldX/worldY 為 null 時回正。
      * @param {number|null} worldX @param {number|null} worldY @returns {void}
      */
     setGazeTarget(worldX, worldY) {
         if (!this.active || !this.eyeL || !this.eyeR || this.spotlight || this.mood === "sleeping") return;
+        const fy = this.faceY ?? -34;
         if (worldX == null || worldY == null || !Number.isFinite(worldX) || !Number.isFinite(worldY)) {
             this.gazeX = 0; this.gazeY = 0; this.gazeInited = true;
         } else {
-            const dx = worldX - this.x; const dy = worldY - (this.y - 34);
+            const dx = worldX - this.x; const dy = worldY - (this.y + fy);
             const len = Math.hypot(dx, dy) || 1;
-            const reach = Math.min(3.5, len * 0.02);
+            const reach = Math.min(5.5, len * 0.024);
             this.gazeX = (dx / len) * reach; this.gazeY = (dy / len) * reach;
             this.gazeInited = true;
         }
-        this.eyeL.setPosition(-9 + this.gazeX, -34 + this.gazeY);
-        this.eyeR.setPosition(9 + this.gazeX, -34 + this.gazeY);
+        this.eyeL.setPosition(-9 + this.gazeX, fy + this.gazeY);
+        this.eyeR.setPosition(9 + this.gazeX, fy + this.gazeY);
+        if (this.eyeWhiteL) this.eyeWhiteL.setPosition(-9 + this.gazeX * 0.5, fy + this.gazeY * 0.5);
+        if (this.eyeWhiteR) this.eyeWhiteR.setPosition(9 + this.gazeX * 0.5, fy + this.gazeY * 0.5);
         if (this.eyeHighlights) {
             this.eyeHighlights.clear();
             this.eyeHighlights.fillStyle(0xffffff, 0.85);
-            this.eyeHighlights.fillCircle(-10 + this.gazeX, -36 + this.gazeY, 1.8);
-            this.eyeHighlights.fillCircle(8 + this.gazeX, -36 + this.gazeY, 1.8);
+            this.eyeHighlights.fillCircle(-10 + this.gazeX, fy - 2 + this.gazeY, 1.8);
+            this.eyeHighlights.fillCircle(8 + this.gazeX, fy - 2 + this.gazeY, 1.8);
         }
     }
     /** 拎起/放下軟膠手感。playSfx 由外層以 toySfx 播放，此處僅形變。 */
@@ -759,7 +864,13 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         if (this.liftTween) { this.liftTween.stop(); this.liftTween = null; }
         if (on) {
             this.liftTween = this.scene.tweens.add({ targets: this, scaleX: this.baseScale * 0.88, scaleY: this.baseScale * 1.15, angle: { from: -4, to: 4 }, duration: 420, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+            // 雙腳懸空踢動
+            if (this.feetGfx) {
+                this.feetTween = this.scene.tweens.add({ targets: this.feetGfx, y: { from: 0, to: -6 }, angle: { from: -8, to: 8 }, duration: 260, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+            }
         } else {
+            if (this.feetTween) { this.feetTween.stop(); this.feetTween = null; }
+            if (this.feetGfx) { this.feetGfx.setPosition(0, 0); this.feetGfx.setAngle(0); }
             this.setAngle(0);
             this.scene.tweens.add({ targets: this, scaleX: this.baseScale, scaleY: this.baseScale * 0.82, duration: 90, ease: "Quad.easeOut", yoyo: true, onComplete: () => { if (this.active) { this.scene.tweens.add({ targets: this, scaleX: this.baseScale * 1.18, scaleY: this.baseScale * 0.82, duration: 80, ease: "Quad.easeOut", yoyo: true, onComplete: () => { if (this.active) this.scene.tweens.add({ targets: this, scaleX: this.baseScale, scaleY: this.baseScale, duration: 420, ease: "Bounce.easeOut" }); } }); } } });
         }

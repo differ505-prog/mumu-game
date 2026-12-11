@@ -6,7 +6,6 @@
  */
 
 import { THEMES } from "../data/config.js";
-import { t } from "../i18n/i18n.js";
 
 export default class BootBandScene extends Phaser.Scene {
     constructor() {
@@ -23,22 +22,27 @@ export default class BootBandScene extends Phaser.Scene {
         this.cameras.main.setBackgroundColor(0x0c1c3e);
         this.createStarfield();
 
-        this.add
-            .text(cx, cy - 84, t("app.title"), {
-                font: "700 30px " + '"PingFang TC", "Noto Sans TC", system-ui, sans-serif',
-                color: "#fdfaf2",
-                align: "center"
-            })
-            .setOrigin(0.5)
-            .setAlpha(0.96);
-
-        this.add
-            .text(cx, cy - 44, t("app.loading"), {
-                font: "400 16px " + '"PingFang TC", "Noto Sans TC", system-ui, sans-serif',
-                color: "#a9c4ea"
-            })
-            .setOrigin(0.5)
-            .setName("boot-hint");
+        // 零文字載入畫面：發光蛋脈衝動畫
+        const eggGlow = this.add.circle(cx, cy - 40, 54, 0xfff3b0, 0.16);
+        const egg = this.add.ellipse(cx, cy - 40, 56, 70, 0xfff0c2).setStrokeStyle(3, 0x2d1e15, 0.9);
+        this.add.ellipse(cx - 9, cy - 54, 12, 18, 0xffffff, 0.7);
+        this.tweens.add({
+            targets: [egg, eggGlow],
+            scaleX: { from: 0.94, to: 1.06 },
+            scaleY: { from: 1.06, to: 0.94 },
+            duration: 900,
+            yoyo: true,
+            repeat: -1,
+            ease: "Sine.easeInOut"
+        });
+        this.tweens.add({
+            targets: eggGlow,
+            alpha: { from: 0.1, to: 0.32 },
+            duration: 900,
+            yoyo: true,
+            repeat: -1,
+            ease: "Sine.easeInOut"
+        });
 
         const barW = Math.min(420, Math.max(180, this.scale.width - 96));
         const barH = 16;
@@ -49,13 +53,14 @@ export default class BootBandScene extends Phaser.Scene {
         this.progressBar = this.add.rectangle(cx - barW / 2, cy + 34, 1, barH, 0xf1c40f).setOrigin(0, 0.5);
         this.add.rectangle(cx, cy + 34, barW + 8, barH + 8, 0xf1c40f, 0.14).setOrigin(0.5);
 
-        this.add
-            .text(cx, cy + 74, "0%", {
-                font: "700 14px " + '"PingFang TC", "Noto Sans TC", system-ui, sans-serif',
-                color: "#fdfaf2"
-            })
-            .setOrigin(0.5)
-            .setName("boot-percent");
+        // 進度星點列（取代百分比文字）
+        /** @type {any[]} */
+        this.progressStars = [];
+        const starCount = 9;
+        for (let i = 0; i < starCount; i++) {
+            const star = this.add.star(cx - ((starCount - 1) * 18) / 2 + i * 18, cy + 74, 5, 3, 7, 0xfff3b0, 0.28);
+            this.progressStars.push(star);
+        }
 
         for (const theme of Object.values(THEMES)) {
             this.load.image("theme:" + theme.id, theme.background);
@@ -103,10 +108,9 @@ export default class BootBandScene extends Phaser.Scene {
         const barW = Math.min(420, Math.max(180, this.scale.width - 96));
         this.progressBar.width = Math.max(1, barW * value);
         this.progressBar.setPosition(cx - barW / 2, cy + 34);
-        const percent = this.children.getByName("boot-percent");
-        if (percent) percent.setText(Math.round(value * 100) + "%");
-        const hint = this.children.getByName("boot-hint");
-        if (hint && value >= 1) hint.setText(t("app.ready"));
+        const stars = this.progressStars || [];
+        const lit = Math.round(value * stars.length);
+        for (let i = 0; i < stars.length; i++) stars[i].setFillStyle(0xfff3b0, i < lit ? 1 : 0.28);
     }
 
     /**

@@ -107,6 +107,10 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
         this.candiesFed = 0;
         /** @type {boolean} 是否需要呼吸提示 */
         this.hintBeacon = false;
+        /** @type {any} 演技循環計時器 */
+        this.dramaTimer = null;
+        /** @type {any} 演技搖擺 Tween */
+        this.dramaTween = null;
         /** @type {any} */
         this.hintTween = null;
         /** @type {string|null} */
@@ -482,6 +486,98 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
         this.dramaDrawn = true;
         this.drawDrama();
         this.drawEgg();
+        this.playDramaActing();
+    }
+
+    /**
+     * 連續過家家演技：依情緒持續播放動態與粒子。
+     * @returns {void}
+     */
+    playDramaActing() {
+        const scene = this.scene;
+        if (!scene || !this.active) return;
+        if (this.dramaTimer) { this.dramaTimer.remove(false); this.dramaTimer = null; }
+        if (this.dramaTween) { this.dramaTween.stop(); this.dramaTween = null; }
+        this.dramaGfx.setPosition(0, 0);
+        this.dramaGfx.setAngle(0);
+        const kind = this.dramaKind;
+        if (kind === "cold") {
+            // 低幅高頻發抖
+            this.dramaTween = scene.tweens.add({ targets: this.dramaGfx, x: { from: -1.5, to: 1.5 }, duration: 70, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+            this.dramaTimer = scene.time.addEvent({ delay: 1400, loop: true, callback: () => this.puffSneeze() });
+        } else if (kind === "sleepy") {
+            // 週期緩升紫色 Zzz
+            this.dramaTimer = scene.time.addEvent({ delay: 1100, loop: true, callback: () => this.riseZzz() });
+        } else if (kind === "shy") {
+            // 雪堆微晃
+            this.dramaTween = scene.tweens.add({ targets: this.dramaGfx, y: { from: 0, to: -2 }, duration: 900, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+        } else {
+            // hungry：肚子咕嚕晃動
+            this.dramaTween = scene.tweens.add({ targets: this.dramaGfx, scaleX: { from: 0.97, to: 1.03 }, scaleY: { from: 1.03, to: 0.97 }, duration: 320, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+            this.dramaTimer = scene.time.addEvent({ delay: 1600, loop: true, callback: () => this.burpRainbow() });
+        }
+    }
+
+    /**
+     * 冷：噴出雪花。
+     * @returns {void}
+     */
+    puffSneeze() {
+        if (!this.active) return;
+        for (let i = 0; i < 3; i++) {
+            const flake = this.scene.add.circle(this.x + Phaser.Math.Between(-4, 6), this.y - 4, Phaser.Math.Between(2, 4), 0xbfe3ff, 0.9).setDepth(30);
+            this.scene.tweens.add({
+                targets: flake,
+                x: flake.x + Phaser.Math.Between(18, 40),
+                y: flake.y + Phaser.Math.Between(-14, 8),
+                alpha: 0,
+                duration: Phaser.Math.Between(420, 700),
+                ease: "Sine.easeOut",
+                onComplete: () => { if (flake.active) flake.destroy(); }
+            });
+        }
+    }
+
+    /**
+     * 睡：緩升紫色 Zzz 泡泡（以圓弧圖形繪製，零文字）。
+     * @returns {void}
+     */
+    riseZzz() {
+        if (!this.active) return;
+        const g = this.scene.add.graphics({ x: this.x + 16, y: this.y - 16 }).setDepth(30);
+        g.lineStyle(3, 0xc084fc, 0.9);
+        g.beginPath();
+        g.moveTo(-6, -4); g.lineTo(6, -4); g.lineTo(-6, 6); g.lineTo(6, 6);
+        g.strokePath();
+        this.scene.tweens.add({
+            targets: g,
+            x: g.x + 12,
+            y: g.y - 44,
+            alpha: { from: 0.95, to: 0 },
+            scale: { from: 0.7, to: 1.3 },
+            duration: 1600,
+            ease: "Sine.easeOut",
+            onComplete: () => { if (g.active) g.destroy(); }
+        });
+    }
+
+    /**
+     * 餓：吃糖後彩虹嗝泡泡。
+     * @returns {void}
+     */
+    burpRainbow() {
+        if (!this.active) return;
+        const colors = [0xff7b72, 0xffd166, 0x4ade80, 0x38bdf8, 0xc084fc];
+        const bubble = this.scene.add.circle(this.x, this.y + 12, 5, colors[Math.floor(Math.random() * colors.length)], 0.85).setDepth(30);
+        this.scene.tweens.add({
+            targets: bubble,
+            y: bubble.y - 34,
+            scale: { from: 0.7, to: 1.6 },
+            alpha: 0,
+            duration: 900,
+            ease: "Sine.easeOut",
+            onComplete: () => { if (bubble.active) bubble.destroy(); }
+        });
     }
 
     /**
@@ -739,6 +835,8 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
             this.handTween = null;
         }
         this.bubbles.length = 0;
+        if (this.dramaTimer) { this.dramaTimer.remove(false); this.dramaTimer = null; }
+        if (this.dramaTween) { this.dramaTween.stop(); this.dramaTween = null; }
         super.destroy();
     }
 }

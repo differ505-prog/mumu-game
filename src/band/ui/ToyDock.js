@@ -4,7 +4,7 @@
  * 匯出契約：`createToyDock(rootEl, ctx)` → `{ render(), setVisible(bool), setMode("dinos"|"hats"), destroy() }`
  *
  * 結構（高度 <= 116px，奶油描邊圓潤玩具風格，零 `backdrop-filter`）：
- * - 左側 3 顆 68×68px 圓球：播放／暫停、隨機合奏骰子、恐龍／帽子切換。
+ * - 左側 2 顆 68×68px 圓球：隨機合奏骰子、恐龍／帽子切換（音樂開關移至家長專區）。
  * - 中間可橫向滑動圓球列：
  *   - 恐龍模式：已解鎖恐龍（依真實 palette 繪製小恐龍 SVG，外框為聲部色環）。
  *   - 帽子模式：6 頂帽子 + 1 顆摘帽球（可拖到恐龍頭上）。
@@ -16,7 +16,7 @@
 import { ROLE_COLORS } from "../data/config.js";
 import { getDinoById } from "../data/dinos.js";import { HATS } from "../data/hats.js";
 import { t } from "../i18n/i18n.js";
-import { hexToCss, toyDinoIcon, toyHatIcon, TOY_ICON_PLAY, TOY_ICON_PAUSE, TOY_ICON_DICE, TOY_ICON_CROWN, TOY_ICON_STICKER_BOOK, TOY_ICON_METEOR } from "./toy-icons.js";
+import { hexToCss, toyDinoBallIcon, toyHatIcon, TOY_ICON_DICE, TOY_ICON_CROWN, TOY_ICON_STICKER_BOOK, TOY_ICON_METEOR } from "./toy-icons.js";
 
 /**
  * 建立玩具托盤。
@@ -66,7 +66,7 @@ export function createToyDock(rootEl, ctx) {
     }
 
     /**
-     * 播放／暫停切換。
+     * 播放／暫停切換（保留供家長專區音樂開關轉接）。
      * @returns {void}
      */
     function togglePlay() {
@@ -77,6 +77,7 @@ export function createToyDock(rootEl, ctx) {
         playToySfx("boing");
         render();
     }
+    void togglePlay;
 
     /**
      * 隨機好聽合奏。
@@ -87,6 +88,7 @@ export function createToyDock(rootEl, ctx) {
         if (!mixer) return;
         const unlocked = ctx && ctx.save && Array.isArray(ctx.save.unlockedDinos) ? ctx.save.unlockedDinos : [];
         mixer.shuffleBand(unlocked);
+        if (ctx && ctx.tracker) ctx.tracker.add("shuffleCount", 1);
         if (!mixer.isPlaying()) mixer.start();
         if (ctx && ctx.syncSlots) ctx.syncSlots();
         playToySfx("boing");
@@ -197,7 +199,8 @@ export function createToyDock(rootEl, ctx) {
         btn.style.setProperty("--role-color", hexToCss(ROLE_COLORS[dino.role] || ROLE_COLORS.melody));
         btn.setAttribute("aria-label", t("dino." + dino.id + ".name"));
         btn.setAttribute("data-dino-role", dino.role);
-        btn.innerHTML = toyDinoIcon(dino.palette.primary, dino.palette.secondary, dino.palette.accent);
+        btn.setAttribute("data-body-type", dino.bodyType);
+        btn.innerHTML = toyDinoBallIcon(dino);
         btn.setAttribute("draggable", "true");
         btn.addEventListener("dragstart", (event) => {
             const dt = event.dataTransfer;
@@ -262,8 +265,8 @@ export function createToyDock(rootEl, ctx) {
      * @returns {void}
      */
     function flashHint() {
-        if (!leftCol) return;
-        const ball = leftCol.querySelector(".toy-ball--gold") || leftCol.querySelector(".toy-ball");
+        if (!rail) return;
+        const ball = rail.querySelector(".toy-ball--dino") || rail.querySelector(".toy-ball");
         if (!ball) return;
         ball.classList.add("toy-ball--beacon");
         setTimeout(() => ball.classList.remove("toy-ball--beacon"), 2500);
@@ -276,11 +279,10 @@ export function createToyDock(rootEl, ctx) {
     function render() {
         if (destroyed || !root) return;
         const mixer = ctx && ctx.mixer ? ctx.mixer : null;
-        const playing = mixer ? mixer.isPlaying() : false;
+        void mixer;
 
         leftCol.innerHTML = "";
         leftCol.append(
-            makeBall(playing ? TOY_ICON_PAUSE : TOY_ICON_PLAY, playing ? t("toy.pause") : t("toy.play"), togglePlay, "gold"),
             makeBall(TOY_ICON_DICE, t("toy.shuffle"), shuffle),
             makeBall(TOY_ICON_CROWN, mode === "hats" ? t("toy.switchToDinos") : t("toy.switchToHats"), () => {
                 setMode(mode === "hats" ? "dinos" : "hats");

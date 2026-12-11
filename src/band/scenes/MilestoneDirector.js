@@ -109,8 +109,12 @@ export function playMilestone(scene, count, options) {
     const groundY = typeof scene.groundY === "function" ? scene.groundY() : h * 0.68;
     const layer = scene.add.container(0, 0).setDepth(80);
     const dim = scene.add.rectangle(0, 0, w, h, 0x0a1230, 0.4).setOrigin(0);
+    dim.setInteractive();
     const art = scene.add.graphics();
     layer.add([dim, art]);
+    // 過場期間鎖定舞台輸入，防止幼兒拖恐龍卡在半空
+    if (scene && typeof scene.setInputLocked === "function") scene.setInputLocked(true);
+    else if (scene && scene.input && typeof scene.input.enabled !== "undefined") scene.input.enabled = false;
 
     /** 播放擬聲（缺方法時靜默）。 */
     const play = (name, arg) => {
@@ -237,20 +241,25 @@ export function playMilestone(scene, count, options) {
         play("starDing", 3);
     };
 
-    /** 十八：聚光燈接力＋彩虹彩帶。 */
+    /** 十八：雙人聚光燈接力＋彩虹彩帶。 */
     const actEighteen = () => {
         const puppets = Array.isArray(scene.puppets) ? scene.puppets.filter(Boolean) : [];
-        for (const [i, puppet] of puppets.entries()) {
-            if (!puppet || !puppet.active) continue;
-            scene.time.delayedCall(i * 500, () => {
-                if (!layer.active || !puppet.active) return;
-                if (typeof puppet.setSpotlight === "function") {
-                    puppet.setSpotlight(true);
-                    scene.time.delayedCall(480, () => { if (puppet.active) puppet.setSpotlight(false); });
+        const live = puppets.filter((p) => p && p.active);
+        // 每次取相鄰兩隻同時打光，輪替接力
+        for (let i = 0; i < live.length; i += 2) {
+            const duo = [live[i], live[i + 1]].filter(Boolean);
+            scene.time.delayedCall(i * 360, () => {
+                if (!layer.active) return;
+                for (const [j, puppet] of duo.entries()) {
+                    if (!puppet.active) continue;
+                    if (typeof puppet.setSpotlight === "function") {
+                        puppet.setSpotlight(true);
+                        scene.time.delayedCall(700, () => { if (puppet.active) puppet.setSpotlight(false); });
+                    }
+                    if (typeof puppet.playNoteAnim === "function") puppet.playNoteAnim(PENTA_COLORS[(i + j) % PENTA_COLORS.length]);
+                    play("starDing", i + j);
+                    confetti(puppet.x, puppet.y - 40, 6, 100);
                 }
-                if (typeof puppet.playNoteAnim === "function") puppet.playNoteAnim(PENTA_COLORS[i % PENTA_COLORS.length]);
-                play("starDing", i);
-                confetti(puppet.x, puppet.y - 40, 8, 120);
             });
         }
         for (let i = 0; i < 5; i++) {
@@ -326,6 +335,8 @@ export function playMilestone(scene, count, options) {
     const finish = () => {
         if (finished) return;
         finished = true;
+        if (scene && typeof scene.setInputLocked === "function") scene.setInputLocked(false);
+        else if (scene && scene.input) scene.input.enabled = true;
         try {
             if (scene && scene.puppets) {
                 for (const puppet of scene.puppets) {
@@ -353,6 +364,6 @@ export function playMilestone(scene, count, options) {
 
     return {
         skip: () => { if (timer) timer.remove(false); finish(); },
-        destroy: () => { if (timer) timer.remove(false); spin.stop(); if (layer.active) layer.destroy(); }
+        destroy: () => { if (timer) timer.remove(false); spin.stop(); if (scene && typeof scene.setInputLocked === "function") scene.setInputLocked(false); if (layer.active) layer.destroy(); }
     };
 }

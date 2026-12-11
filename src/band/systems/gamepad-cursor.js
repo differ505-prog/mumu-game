@@ -5,7 +5,8 @@
  *
  * - 輪詢 `navigator.getGamepads()`（無手把時整輪零開銷，不建立任何 DOM）。
  * - 左搖桿／十字鍵移動螢幕上大顆暖金發光星星游標。
- * - `A` 鍵模擬點擊（對游標下的元素派發 pointerdown/pointerup/click）。
+ * - `A` 鍵完整拖曳閉環：按下派發 `pointerdown`、按住並移動游標時連派 `pointermove`、
+ *   放開派發 `pointerup`（可抓起恐龍／營火／軟糖並拖放）。
  * - `X` 鍵隨機合奏、`Y` 鍵召喚流星雨（由 `options` 回呼轉接 app 行為）。
  */
 
@@ -34,6 +35,11 @@ export function createGamepadCursor(options) {
     let x = 0;
     let y = 0;
     let prevA = false;
+    /** A 鍵拖曳中：抓取的目標元素與最後派發座標。 */
+    /** @type {HTMLElement|null} */
+    let dragTarget = null;
+    let dragLastX = 0;
+    let dragLastY = 0;
     let prevX = false;
     let prevY = false;
     /** @type {HTMLElement|null} */
@@ -86,21 +92,56 @@ export function createGamepadCursor(options) {
     }
 
     /**
-     * 在游標座標模擬一次點擊。
+     * 派發指標事件到指定元素。
+     * @param {HTMLElement|null} target
+     * @param {string} type
      * @returns {void}
      */
-    function clickAtCursor() {
-        if (typeof document === "undefined") return;
-        const target = /** @type {HTMLElement|null} */ (document.elementFromPoint(x, y));
-        if (!target) return;
-        const init = { bubbles: true, cancelable: true, clientX: x, clientY: y };
+    function firePointer(target, type) {
+        if (!target || typeof document === "undefined") return;
+        const buttons = type === "pointerup" || type === "click" ? 0 : 1;
+        const opts = { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons };
         try {
-            target.dispatchEvent(new MouseEvent("pointerdown", init));
-            target.dispatchEvent(new MouseEvent("pointerup", init));
-            target.dispatchEvent(new MouseEvent("click", init));
+            const Ctor = type.startsWith("pointer") && typeof PointerEvent === "function" ? PointerEvent : MouseEvent;
+            target.dispatchEvent(new Ctor(type, opts));
         } catch {
-            // 忽略不支援的環境
+            try { target.dispatchEvent(new MouseEvent(type, opts)); } catch { /* 忽略 */ }
         }
+    }
+
+    /**
+     * A 鍵按下：抓起游標下元素並開始拖曳。
+     * @returns {void}
+     */
+    function beginDrag() {
+        if (typeof document === "undefined") return;
+        dragTarget = /** @type {HTMLElement|null} */ (document.elementFromPoint(x, y));
+        dragLastX = x;
+        dragLastY = y;
+        firePointer(dragTarget, "pointerdown");
+    }
+
+    /**
+     * 拖曳中：游標移動時連續派發 pointermove。
+     * @returns {void}
+     */
+    function moveDrag() {
+        if (!dragTarget) return;
+        if (Math.abs(x - dragLastX) < 1 && Math.abs(y - dragLastY) < 1) return;
+        dragLastX = x;
+        dragLastY = y;
+        firePointer(dragTarget, "pointermove");
+    }
+
+    /**
+     * A 鍵放開：結束拖曳並派發 pointerup／click。
+     * @returns {void}
+     */
+    function endDrag() {
+        if (!dragTarget) return;
+        firePointer(dragTarget, "pointerup");
+        firePointer(dragTarget, "click");
+        dragTarget = null;
     }
 
     /**
@@ -147,8 +188,12 @@ export function createGamepadCursor(options) {
 
             const a = pressed(pad, 0);
             if (a && !prevA) {
-                clickAtCursor();
+                beginDrag();
                 if (typeof opts.onA === "function") opts.onA();
+            } else if (a && prevA) {
+                moveDrag();
+            } else if (!a && prevA) {
+                endDrag();
             }
             prevA = a;
 

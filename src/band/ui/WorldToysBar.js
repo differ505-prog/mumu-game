@@ -188,6 +188,22 @@ export function createWorldToysBar(rootEl, ctx) {
         setTimeout(() => ball.classList.remove("toy-ball--beacon"), 2500);
     }
 
+    /**
+     * 條件高光：對指定種類／id 的球加金光脈衝，切換後自動取消。
+     * @param {"theme"|"weather"|"prop"} kind
+     * @param {string} [id]
+     * @returns {void}
+     */
+    function flashCondition(kind, id) {
+        if (!root) return;
+        const ball = /** @type {HTMLElement|null} */ (root.querySelector('[data-world-kind="' + kind + '"]'));
+        if (!ball) return;
+        ball.setAttribute("data-flash-id", String(id || ""));
+        ball.classList.add("toy-ball--beacon");
+        ball.addEventListener("click", () => ball.classList.remove("toy-ball--beacon"), { once: true });
+        setTimeout(() => ball.classList.remove("toy-ball--beacon"), 6000);
+    }
+
     root = document.createElement("div");
     root.className = "world-toys";
     root.setAttribute("role", "toolbar");
@@ -198,6 +214,7 @@ export function createWorldToysBar(rootEl, ctx) {
     return {
         render,
         highlightKind,
+        flashCondition,
         /**
          * @returns {void}
          */

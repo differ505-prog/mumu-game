@@ -9,6 +9,8 @@
  *
  * 若 `audioCtx` 為 `null`（Node 測試或瀏覽器不支援 Web Audio），
  * 所有方法皆安全靜默、絕不拋錯。
+ *
+ * 防爆音保護：每個音效有 60–140 ms 冷卻，且全體同時發聲上限 `MAX_VOICES = 6`。
  */
 
 /** C 大調五聲音階（Hz，高八度）。 */
@@ -16,6 +18,28 @@ const PENTA_HIGH = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
 /** C 大調五聲音階（Hz，中音域）。 */
 const PENTA_MID = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+
+/** 同時發聲上限（幼兒狂連點保護）。 */
+const MAX_VOICES = 6;
+
+/** 各音效冷卻毫秒（未列出者用預設 80ms）。 */
+const SFX_COOLDOWN_MS = {
+    giggle: 110,
+    boing: 90,
+    hatPop: 70,
+    eggCrack: 120,
+    hatchFanfare: 140,
+    starDing: 60,
+    propChime: 80,
+    whirlwind: 140,
+    heartbeat: 140,
+    slideWhistle: 100,
+    thump: 90,
+    shiver: 100,
+    snore: 140,
+    gulp: 80,
+    fireworkPop: 140
+};
 
 /**
  * 建立玩具音效庫。
@@ -30,6 +54,37 @@ export function createToySfx(audioCtx, destinationNode) {
     let out = null;
     let muted = false;
     let destroyed = false;
+    /** 每種音效上次觸發時間（ms）。 @type {Record<string, number>} */
+    const lastPlayed = {};
+    /** 目前同時發聲數。 */
+    let voices = 0;
+
+    /**
+     * 是否允許此次觸發（冷卻＋複音上限）。
+     * @param {string} name
+     * @returns {boolean}
+     */
+    function allow(name) {
+        if (!canPlay()) return false;
+        if (voices >= MAX_VOICES) return false;
+        const clock = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+        const gap = SFX_COOLDOWN_MS[name] || 80;
+        if (lastPlayed[name] && clock - lastPlayed[name] < gap) return false;
+        lastPlayed[name] = clock;
+        return true;
+    }
+
+    /**
+     * 借出一個發聲槽，時間到自動歸還。
+     * @param {number} dur 持續秒數
+     * @returns {boolean} 是否借到
+     */
+    function takeVoice(dur) {
+        voices += 1;
+        const ms = Math.max(60, (Number(dur) || 0.2) * 1000);
+        setTimeout(() => { voices = Math.max(0, voices - 1); }, ms);
+        return true;
+    }
 
     if (ctx) {
         try {
@@ -127,7 +182,7 @@ export function createToySfx(audioCtx, destinationNode) {
         }
     }
 
-    return {
+    const api = {
         /**
          * 恐龍咯咯笑（三連滑音）。
          * @returns {void}
@@ -319,4 +374,17 @@ export function createToySfx(audioCtx, destinationNode) {
             out = null;
         }
     };
+
+    // 為所有音效方法套上「冷卻＋複音上限」守門（控制方法除外）
+    const GATED = Object.keys(SFX_COOLDOWN_MS);
+    for (const name of GATED) {
+        const original = api[name];
+        if (typeof original !== "function") continue;
+        api[name] = (...args) => {
+            if (!allow(name)) return;
+            takeVoice(0.25);
+            return original(...args);
+        };
+    }
+    return api;
 }

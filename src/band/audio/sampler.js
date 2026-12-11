@@ -8,6 +8,7 @@
  */
 
 import { SCALE_NOTES } from "../data/config.js";
+import { INSTRUMENT_PRESETS } from "../data/audio-presets.js";
 
 /** 取樣檔路徑前綴。 */
 const SAMPLE_BASE = "assets/audio/instruments";
@@ -128,9 +129,10 @@ export function createInstrumentSampler(audioCtx) {
      * @param {number} time
      * @param {number} velocity
      * @param {number} duration
+     * @param {{ detune?: number, filterHz?: number }} [tone] 音色微調
      * @returns {void}
      */
-    function synthFallback(note, time, velocity, duration) {
+    function synthFallback(note, time, velocity, duration, tone) {
         if (!audioCtx || !musicGain) return;
         try {
             const freq = freqOf(note);
@@ -143,9 +145,10 @@ export function createInstrumentSampler(audioCtx) {
             osc.frequency.value = freq;
             osc2.type = "triangle";
             osc2.frequency.value = freq * 2;
+            if (tone && Number.isFinite(tone.detune)) { osc.detune.value = Number(tone.detune); osc2.detune.value = Number(tone.detune); }
 
             filter.type = "lowpass";
-            filter.frequency.value = 2600;
+            filter.frequency.value = tone && Number.isFinite(tone.filterHz) ? Number(tone.filterHz) : 2600;
 
             const peak = 0.16 * velocity;
             gain.gain.setValueAtTime(0.0001, time);
@@ -172,11 +175,13 @@ export function createInstrumentSampler(audioCtx) {
      * @param {number} time
      * @param {number} velocity
      * @param {number} duration
+     * @param {{ detune?: number, filterHz?: number }} [tone] 音色微調
      * @returns {void}
      */
-    function synthPercussion(note, time, velocity, duration) {
+    function synthPercussion(note, time, velocity, duration, tone) {
         if (!audioCtx || !musicGain) return;
         try {
+            const flow = tone && Number.isFinite(tone.filterHz) ? Math.min(1200, Number(tone.filterHz)) : 900;
             if (note === "kick") {
                 const osc = audioCtx.createOscillator();
                 const gain = audioCtx.createGain();
@@ -236,8 +241,8 @@ export function createInstrumentSampler(audioCtx) {
             osc.type = "triangle";
             osc.frequency.value = freqOf(note);
             filter.type = "lowpass";
-            filter.frequency.setValueAtTime(900, time);
-            filter.frequency.exponentialRampToValueAtTime(320, time + duration);
+            filter.frequency.setValueAtTime(flow, time);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(160, flow * 0.35), time + duration);
             filter.Q.value = 1.2;
             gain.gain.setValueAtTime(0.0001, time);
             gain.gain.exponentialRampToValueAtTime(0.26 * velocity, time + 0.02);
@@ -331,40 +336,75 @@ export function createInstrumentSampler(audioCtx) {
      * @param {string} note 音符或打擊音
      * @param {number} [time] 排程時間（AudioContext 時間軸）
      * @param {number} [velocity] 力度 0–1
-     * @param {{ magic?: boolean }} [opts] 額外選項（魔法變聲）
+     * @param {{ magic?: boolean, timbre?: { detuneCents?: number, filterHz?: number, octaveShift?: number } }} [opts] 額外選項（魔法變聲／每隻恐龍音色微調）
      * @returns {void}
      */
     function trigger(instrument, note, time, velocity, opts) {
         const magic = Boolean(opts && opts.magic);
+        const timbre = opts && opts.timbre ? opts.timbre : null;
         if (destroyed) return;
         const v = typeof velocity === "number" ? Math.min(1, Math.max(0.05, velocity)) : 0.8;
         if (!audioCtx) return;
         const at = typeof time === "number" && Number.isFinite(time) ? time : audioCtx.currentTime;
         const isPerc = note === "kick" || note === "snare" || note === "hat";
         const duration = isPerc ? 0.22 : instrument === "soft-bass" ? 0.5 : 0.75;
+        // 每隻恐龍的專屬音色：八度位移＋微調音分＋濾波亮度
+        const shift = timbre && Number.isFinite(timbre.octaveShift) ? Number(timbre.octaveShift) : 0;
+        const playNote = shift !== 0 && !isPerc ? shiftOctave(note, shift) : note;
+        const preset = INSTRUMENT_PRESETS[magic ? "magic" : instrument] || INSTRUMENT_PRESETS.marimba;
+        const detune = timbre && Number.isFinite(timbre.detuneCents) ? Number(timbre.detuneCents) : preset.detune;
+        const filterHz = timbre && Number.isFinite(timbre.filterHz) ? Number(timbre.filterHz) : preset.filterHz;
 
-        if (magic && !isPerc) { synthMagic(note, at, v, duration * 1.3); return; }
+        if (magic && !isPerc) { synthMagic(playNote, at, v, duration * 1.3); return; }
         if (isPerc || instrument === "soft-bass") {
-            synthPercussion(note, at, v, duration);
+            synthPercussion(playNote, at, v, duration, { detune, filterHz });
             return;
         }
 
-        const buffer = getBuffer(instrument, note);
+        const buffer = getBuffer(instrument, playNote);
         if (buffer) {
             try {
                 const src = audioCtx.createBufferSource();
                 src.buffer = buffer;
+                if (src.detune && detune) src.detune.value = detune;
                 const gain = audioCtx.createGain();
+                const tone = audioCtx.createBiquadFilter();
+                tone.type = "lowpass";
+                tone.frequency.value = filterHz;
                 gain.gain.setValueAtTime(v, at);
-                src.connect(gain);
+                src.connect(tone);
+                tone.connect(gain);
                 gain.connect(musicGain);
                 src.start(at);
             } catch {
-                synthFallback(note, at, v, duration);
+                synthFallback(playNote, at, v, duration, { detune, filterHz });
             }
             return;
         }
-        synthFallback(note, at, v, duration);
+        synthFallback(playNote, at, v, duration, { detune, filterHz });
+    }
+
+    /**
+     * 音符八度位移（如 C5 → C6）。
+     * @param {string} note
+     * @param {number} shift
+     * @returns {string}
+     */
+    function shiftOctave(note, shift) {
+        const m = /^([A-G])(\d)$/.exec(note);
+        if (!m) return note;
+        const oct = Math.max(1, Math.min(7, Number(m[2]) + shift));
+        return m[1] + oct;
+    }
+
+    /**
+     * 取得共用動態壓縮前置節點（供 toy-sfx 接入同一顆壓縮器）。
+     * @returns {any} 壓縮器輸入節點（不可用時降級 masterGain 或 null）
+     */
+    function getCompressorInput() {
+        if (compressor) return compressor;
+        if (masterGain) return masterGain;
+        return null;
     }
 
     /**
@@ -398,6 +438,7 @@ export function createInstrumentSampler(audioCtx) {
     return {
         preload,
         trigger,
+        getCompressorInput,
         setMasterVolume,
         setMusicVolume,
         /**

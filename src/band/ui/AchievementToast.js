@@ -1,12 +1,14 @@
 /**
- * `AchievementToast` —— 螢幕頂部暖金成就通知卡。
+ * `AchievementToast` —— 螢幕頂部暖金成就通知徽章。
  *
  * 匯出：`createAchievementToast(rootEl, ctx)` → `{ show(achievement), render(), destroy() }`
  *
+ * 零文字：主畫面不渲染任何文字（100% Zero-Text 原則），只顯示金色獎盃＋成就圖示徽章。
  * 多筆通知會自動排隊，不重疊；每張卡停留 3.2 秒後滑出。
  */
 
 import { t } from "../i18n/i18n.js";
+import { TOY_ICON_TROPHY } from "./toy-icons.js";
 
 /** 單張通知停留毫秒數。 */
 const VISIBLE_MS = 3200;
@@ -65,17 +67,19 @@ export function createAchievementToast(rootEl, _ctx) {
             return;
         }
         const card = document.createElement("div");
-        card.className = "band-toast";
+        card.className = "band-toast band-toast--badge";
+        // 無障礙名稱放在 aria-label（螢幕閱讀器可讀），畫面本身零文字
+        card.setAttribute("role", "img");
+        card.setAttribute("aria-label", t("toast.achievementUnlocked") + "・" + t(achievement.titleKey));
 
-        const title = document.createElement("p");
-        title.className = "band-toast__title";
-        title.textContent = t("toast.achievementUnlocked") + "・" + t(achievement.titleKey);
+        const trophy = document.createElement("span");
+        trophy.className = "band-toast__trophy";
+        trophy.innerHTML = TOY_ICON_TROPHY;
 
-        const desc = document.createElement("p");
-        desc.className = "band-toast__desc";
-        desc.textContent = t(achievement.descKey);
+        const glow = document.createElement("span");
+        glow.className = "band-toast__glow";
 
-        card.append(title, desc);
+        card.append(trophy, glow);
         stack.append(card);
 
         setTimeout(() => {

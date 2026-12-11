@@ -102,6 +102,28 @@ export function playColdOpen(scene, options) {
     // 打瞌睡呼吸
     const sleepTween = scene.tweens.add({ targets: mumuGfx, y: mumuY - 3, duration: 900, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
 
+    // 0–3s：柔和八音盒搖籃曲動機（3 秒旋風一到立即中斷）
+    /** @type {any[]} */
+    const lullabyTimers = [];
+    let lullabyOn = true;
+    if (sfx && typeof sfx.starDing === "function") {
+        const notes = [0, 1, 2, 3, 4];
+        for (let i = 0; i < notes.length; i++) {
+            lullabyTimers.push(scene.time.delayedCall(i * 560, () => {
+                if (lullabyOn && layer.active) sfx.starDing(notes[i]);
+            }));
+        }
+    }
+    /**
+     * 立即停止搖籃曲。
+     * @returns {void}
+     */
+    const stopLullaby = () => {
+        lullabyOn = false;
+        for (const timer of lullabyTimers) { try { timer.remove(false); } catch { /* 已觸發 */ } }
+        lullabyTimers.length = 0;
+    };
+
     /** 建立一顆星星。 */
     const makeStar = (x, y) => {
         const star = scene.add.star(0, 0, 5, 4, 9, 0xfff3b0, 1);
@@ -110,8 +132,9 @@ export function playColdOpen(scene, options) {
         return star;
     };
 
-    /** 第 2 段：旋風捲走星星。 */
+    /** 第 2 段：旋風捲走星星（搖籃曲突止，只留心跳低音）。 */
     const phaseTwo = () => {
+        stopLullaby();
         if (sfx && typeof sfx.whirlwind === "function") sfx.whirlwind();
         if (sfx && typeof sfx.heartbeat === "function") {
             sfx.heartbeat();
@@ -217,15 +240,9 @@ export function playColdOpen(scene, options) {
         } });
     };
     const timer = scene.time.delayedCall(PHASES[4], finish);
-    // 第 1 拍後：點任意處（dim 遮罩）可跳過 Cold Open 直接自由玩（同時觸發 main.js 的音訊解鎖）
-    scene.time.delayedCall(900, () => {
-        if (finished || !dim.active) return;
-        dim.setInteractive();
-        dim.once("pointerdown", () => { if (timer) timer.remove(false); finish(); });
-    });
 
     return {
-        skip: () => { if (timer) timer.remove(false); finish(); },
-        destroy: () => { if (timer) timer.remove(false); if (layer.active) layer.destroy(); }
+        skip: () => { stopLullaby(); if (timer) timer.remove(false); finish(); },
+        destroy: () => { stopLullaby(); if (timer) timer.remove(false); if (layer.active) layer.destroy(); }
     };
 }

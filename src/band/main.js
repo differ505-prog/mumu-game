@@ -67,7 +67,9 @@ function createBandApp() {
         masterVolume: save.volumes.master,
         musicVolume: save.volumes.music
     });
-    const toySfx = createToySfx(audioCtx, null);
+    // 玩具擬音與 BGM 共用同一顆動態壓縮器（防削波）
+    const compressorInput = typeof mixer.getCompressorInput === "function" ? mixer.getCompressorInput() : null;
+    const toySfx = createToySfx(audioCtx, compressorInput);
 
     const app = {
         save,
@@ -81,6 +83,10 @@ function createBandApp() {
         /** @type {any} */
         worldToys: null,
         /** @type {any} */
+        replayIntro: () => {
+            const stage = app.getStage();
+            if (stage && typeof stage.playColdOpenStory === "function") stage.playColdOpenStory();
+        },
         parentGate: null,
         /** @type {any} */
         stickerBook: null,
@@ -378,6 +384,7 @@ function bootstrap() {
                 onX: () => {
                     const unlocked = app.save && Array.isArray(app.save.unlockedDinos) ? app.save.unlockedDinos : [];
                     app.mixer.shuffleBand(unlocked);
+                    if (app.tracker) app.tracker.add("shuffleCount", 1);
                     if (!app.mixer.isPlaying()) app.mixer.start();
                     app.syncSlots();
                     if (app.dock) app.dock.render();

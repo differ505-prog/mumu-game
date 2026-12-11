@@ -16,10 +16,12 @@ import { BPM_DEFAULT, STAGE_SLOTS, TOTAL_STEPS, clampBpm } from "../data/config.
 /** 中央聚光燈獨奏位索引。 */
 const SPOTLIGHT_SLOT_INDEX = 2;
 
-/** 聚光燈獨奏：主角增益與側邊席位柔順倍率。 */
-const SOLO_GAIN = 1.22;
-const SIDE_SOFTEN = 0.82;
+/** 聚光燈獨奏：側邊席位柔順倍率（+3 dB 約 1.41× 由 BASE_LEVEL/SPOTLIGHT_LEVEL 拉開）。 */
+const SIDE_SOFTEN = 0.79;
 const BASE_VELOCITY = 0.85;
+/** 一般席位基礎音量（中央獨奏 0.96 / 一般 0.68，真實拉開 +3 dB）。 */
+const BASE_LEVEL = 0.68;
+const SPOTLIGHT_LEVEL = 0.96;
 
 /**
  * 建立合奏控制器。
@@ -49,6 +51,8 @@ export function createBandMixer(options) {
     const barListeners = [];
 
     let soloIndex = -1;
+    /** @type {{ theme: string, weather: string }|null} */
+    let currentEnvironment = null;
     const magicBarsLeft = new Array(STAGE_SLOTS).fill(0);
     let barsElapsed = 0;
     let unlocked = false;
@@ -85,21 +89,22 @@ export function createBandMixer(options) {
             if (!shouldSound(i)) continue;
             const dino = getDinoById(slot.dinoId);
             if (!dino) continue;
-            const note = dino.pattern[info.step % TOTAL_STEPS];
+            const isSpotlightSlot = i === SPOTLIGHT_SLOT_INDEX && spotlightLive;
+            // 聚光燈位優先演奏專屬 16 分音符 soloPattern，其餘用主 pattern
+            const seq = isSpotlightSlot && Array.isArray(dino.soloPattern) && dino.soloPattern.length ? dino.soloPattern : dino.pattern;
+            const note = seq[info.step % TOTAL_STEPS];
             if (!note) continue;
-            const velocity = spotlightLive
-                ? Math.min(1, BASE_VELOCITY * (i === SPOTLIGHT_SLOT_INDEX ? SOLO_GAIN : SIDE_SOFTEN))
-                : BASE_VELOCITY;
-            const isSpotlight = i === SPOTLIGHT_SLOT_INDEX && spotlightLive;
+            const level = isSpotlightSlot ? SPOTLIGHT_LEVEL : BASE_LEVEL;
+            const velocity = Math.min(1, BASE_VELOCITY * level * (spotlightLive && !isSpotlightSlot ? SIDE_SOFTEN : 1));
             const isMagic = magicBarsLeft[i] > 0;
-            sampler.trigger(dino.instrument, note, info.time, velocity, { magic: isMagic });
-            // 聚光燈人來瘋：偶數空拍補五聲音階裝飾音（16分/8分變奏），不改 dinos 原資料
-            if (isSpotlight && !isMagic && info.step % 2 === 0) {
+            const timbre = dino.timbreVariant || null;
+            sampler.trigger(dino.instrument, note, info.time, velocity, { magic: isMagic, timbre });
+            if (isSpotlightSlot && !isMagic && info.step % 2 === 1) {
                 const stepDur = typeof info.duration === "number" && info.duration > 0 ? info.duration : 0.33;
                 const scale = ["C5", "D5", "E5", "G5", "A5", "C6"];
                 const baseIdx = Math.max(0, scale.indexOf(String(note).replace(/\d/, "5").replace("C6", "C6")));
                 const orn = scale[Math.min(scale.length - 1, Math.max(0, (baseIdx >= 0 ? baseIdx : 2) + 1))];
-                try { sampler.trigger(dino.instrument, orn, info.time + stepDur / 2, Math.min(1, velocity * 0.72), {}); } catch { /* 忽略 */ }
+                try { sampler.trigger(dino.instrument, orn, info.time + stepDur / 2, Math.min(1, velocity * 0.72), { timbre }); } catch { /* 忽略 */ }
             }
             for (const cb of noteVisualListeners) {
                 try {
@@ -118,6 +123,11 @@ export function createBandMixer(options) {
      */
     function onBar(info) {
         barsElapsed += 1;
+        // 場景／天氣切換時，環境音場同步交叉淡化
+        const env = currentEnvironment;
+        if (env && ambience && typeof ambience.setEnvironment === "function") {
+            ambience.setEnvironment(env.theme, env.weather);
+        }
         for (let i = 0; i < magicBarsLeft.length; i++) if (magicBarsLeft[i] > 0) magicBarsLeft[i] -= 1;
         for (const slot of slots) {
             if (slot.status === "queued") slot.status = "active";
@@ -318,6 +328,20 @@ export function createBandMixer(options) {
         },
         getMagicBarsLeft: (slotIndex) => magicBarsLeft[slotIndex] || 0,
         getBarsElapsed: () => barsElapsed,
+        /** @returns {any} 共用動態壓縮前置節點（供 toy-sfx 接入）。 */
+        getCompressorInput: () => sampler.getCompressorInput(),
+        /**
+         * 設定目前場景／天氣（環境音場於下一小節平滑交叉淡化）。
+         * @param {string} theme
+         * @param {string} weather
+         * @returns {void}
+         */
+        setEnvironment: (theme, weather) => {
+            currentEnvironment = { theme: String(theme || "snow-night"), weather: String(weather || "snow") };
+            if (ambience && typeof ambience.setEnvironment === "function") {
+                ambience.setEnvironment(currentEnvironment.theme, currentEnvironment.weather);
+            }
+        },
         getSlotsState: () => slots.map((s, i) => ({ ...s, magicBarsLeft: magicBarsLeft[i] || 0 })),
         /** @returns {any} */
         getAmbience: () => ambience,

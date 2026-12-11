@@ -369,6 +369,13 @@ export function createParentGate(rootEl, ctx) {
                 if (ctx && typeof ctx.setBarMode === "function") ctx.setBarMode(!ctx.barMode);
                 render();
             }),
+            makeBtn(t("parent.replayIntro"), () => {
+                close();
+                if (ctx && typeof ctx.replayIntro === "function") ctx.replayIntro();
+                else if (typeof window !== "undefined" && window.bandApp && window.bandApp.stage && typeof window.bandApp.stage.playColdOpenStory === "function") {
+                    window.bandApp.stage.playColdOpenStory();
+                }
+            }),
             makeBtn(resetArmed ? t("parent.resetConfirm") : t("parent.reset"), resetProgress)
         );
         if (IS_STEAM_DEMO) {

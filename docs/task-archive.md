@@ -120,3 +120,25 @@
 - **最終輪次**：Round 2（Cursor 批次實作 → 總監 `git diff` 審查並修補 5 項實機缺陷：泡泡熱區覆蓋、`readyToHatch` 即時生效、進場小手啟動時機、`pointerdown` 首次點擊不被吞、SW `mumu-toybox-v3`）
 - **誠實實機眼驗總分**：**9.15 / 10.0**（五維度 `1.90 / 1.85 / 1.80 / 1.85 / 1.75`，0 上市紅線）
 - **實測守門**：`npm run check`（0 errors / 0 warnings）、`npm run test:band`（**97 / 97 PASS**）、線上 `1280×720` 實機截圖確認雪屋／雪花／火苗同款圖示、蛋旁點擊小手、劇院暗幕金色聚光燈與帽子頭頂呼吸光環皆清楚呈現。
+
+---
+
+## 2026-12-12 Round 2 已驗收通過項目歸檔（階段得分 8.65 / 10.0）
+- [x] Task 1.0：新增 `parent.replayIntro` 4 語系翻譯（`tools/band-locale/data.tsv` + `gen:locales`）
+- [x] Task 1.1：清理 `lureSeconds` 廢棄欄位並補上 `soloPattern` + `timbreVariant`（`src/band/data/dinos.js`）
+- [x] Task 1.2：成就 Toast 改為零文字獎盃徽章（`src/band/ui/AchievementToast.js`）
+- [x] Task 1.3：載入畫面移除文字改為星點進度（`src/band/scenes/BootBandScene.js`）
+- [x] Task 1.4：玩具擬音加上 60–140ms 冷卻與 `MAX_VOICES = 6`（`src/band/audio/toy-sfx.js`）
+- [x] Task 1.5：擬音匯入共用動態壓縮前置節點（`src/band/main.js`）
+- [x] Task 1.6：家長專區新增「重看開場故事」按鈕（`src/band/ui/ParentGate.js`）
+- [x] Task 1.7：修復 `soloCount` / `hatsChanged` / `magicBars` / `shuffleCount` / `encoreCount` 成就接線（`src/band/systems/gameplay-wiring.js`）
+- [x] Task 2.1–2.4：抽離 `audio-presets.js`、單恐龍音色微調、`0.6s` 環境音場 Crossfade、中央 `+3 dB` 與 16 分音符變奏（`src/band/data/audio-presets.js`, `sampler.js`, `ambience.js`, `band-mixer.js`）
+- [x] Task 3.1–3.3：移除左下暫停鍵、恐龍球差異剪影＋右下樂器徽章、家長鎖放大至 `64×64 px`（`ToyDock.js`, `toy-icons.js`, `band.css`）
+- [x] Task 4.1–4.4：4 種蛋連續過家家演技、20 秒提示直指對應球、`WorldToysBar.flashCondition`、6 組差異化相鄰小劇場（`EggBubbleView.js`, `gameplay-wiring.js`, `WorldToysBar.js`, `StageScene.js`）
+- [x] Task 5.1–5.2：12 秒 Cold Open 搖籃曲斷裂＋防 900ms 誤跳、四幕派對鎖定輸入＋18 隻雙人聚光燈（`IntroDirector.js`, `MilestoneDirector.js`）
+
+### 2026-12-12 Round 3 結對收斂通過項目（最終驗收 **9.35 / 10.0**）
+- [x] Fix R3.1：`DinoPuppet.js` 維持不透明主圖層 `alpha = 1` 純著色變暗（根除疊影）並修正長頸龍 `faceY = -51`
+- [x] Fix R3.2：`StageScene.js` 調整 `drawProps()` 手機邊界內縮 `propLeft = 52 / propRight = w - 52` 避免 2.2× 道具裁切
+- [x] Fix R3.3：`gamepad-cursor.js` 以 `PointerEvent` 派發 `pointerId/isPrimary/buttons` 打通手把拖曳閉環
+- [x] Fix R3.4：`service-worker.js` 將 `audio-presets.js` 納入 `PRECACHE` 並升版至 `mumu-toybox-v7`

@@ -7,7 +7,10 @@
  * - rain：溫柔細雨濾波（bandpass 1600Hz + highshelf -6dB）
  *
  * 所有音量變更皆用 `gain.setTargetAtTime(v, now, 0.08)` 平滑淡變，零爆音卡嗒。
+ * `setEnvironment(themeId, weatherId)` 依 `audio-presets.js` 權重表以 0.6s 交叉淡化。
  */
+
+import { getAmbienceMix } from "../data/audio-presets.js";
 
 /** 噪音緩衝長度（秒）。 */
 const NOISE_SECONDS = 3;
@@ -220,6 +223,33 @@ export function createAmbienceMixer(audioCtx, destinationNode) {
         }
     }
 
+    /**
+     * 依場景／天氣交叉淡化環境音場（0.6 秒平滑過渡）。
+     * @param {string} themeId
+     * @param {string} weatherId
+     * @returns {void}
+     */
+    function setEnvironment(themeId, weatherId) {
+        const mix = getAmbienceMix(themeId, weatherId);
+        volumes.fire = mix.fire;
+        volumes.snow = mix.snow;
+        volumes.rain = mix.rain;
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        for (const key of ["fire", "snow", "rain"]) {
+            const g = gains[key];
+            if (!g) continue;
+            const target = targetVolume(key);
+            try {
+                g.gain.cancelScheduledValues(now);
+                g.gain.setValueAtTime(g.gain.value, now);
+                g.gain.linearRampToValueAtTime(target, now + 0.6);
+            } catch {
+                g.gain.setTargetAtTime(target, now, RAMP);
+            }
+        }
+    }
+
     return {
         /**
          * 啟動環境音。
@@ -269,6 +299,7 @@ export function createAmbienceMixer(audioCtx, destinationNode) {
          * @returns {Record<string, number>}
          */
         getVolumes: () => ({ ...volumes }),
+        setEnvironment,
         /**
          * 全域靜音。
          * @param {boolean} flag

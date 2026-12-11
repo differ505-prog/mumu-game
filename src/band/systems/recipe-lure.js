@@ -68,7 +68,7 @@ export function createRecipeLure(options) {
         matches.sort((a, b) => {
             const ra = RARITY_WEIGHT[a.rarity] || 0; const rb = RARITY_WEIGHT[b.rarity] || 0;
             if (ra !== rb) return rb - ra;
-            return (b.recipe.lureSeconds || 60) - (a.recipe.lureSeconds || 60);
+            return a.id.localeCompare(b.id);
         });
         return matches;
     }
@@ -83,7 +83,7 @@ export function createRecipeLure(options) {
             if (r.weather && r.weather === state.weather) score += 2;
             if (r.prop && r.prop === state.prop) score += 2;
             for (const role of (Array.isArray(r.requiredRoles) ? r.requiredRoles : [])) if (activeRoles.includes(role)) score += 1;
-            if (score > bestScore || (score === bestScore && best && (r.lureSeconds || 60) < (best.recipe.lureSeconds || 60))) { best = d; bestScore = score; }
+            if (score > bestScore || (score === bestScore && best && d.id.localeCompare(best.id) < 0)) { best = d; bestScore = score; }
         }
         return best;
     }
@@ -97,7 +97,7 @@ export function createRecipeLure(options) {
         return {
             dinoId: dino.id, dramaKind,
             progress: ready ? Math.min(1, (dramaKind === "hungry" ? candiesFed : crackTaps) / 3) : 0,
-            required: dino.recipe ? (dino.recipe.lureSeconds || 60) : 60,
+            required: dino.recipe ? Math.max(1, Array.isArray(dino.recipe.requiredRoles) ? dino.recipe.requiredRoles.length : 1) : 1,
             seconds: idleSeconds, idleSeconds,
             crackStage: crackTaps, candiesFed,
             readyToHatch: ready === true,

@@ -8,7 +8,7 @@
  *   其餘資源 cache-first 並背景更新
  */
 
-const CACHE_NAME = "mumu-toybox-v6";
+const CACHE_NAME = "mumu-toybox-v7";
 
 /** 預快取清單（Step 129：與磁碟實際檔案完全一致）。 */
 const PRECACHE = [
@@ -28,6 +28,7 @@ const PRECACHE = [
     "./src/band/audio/sampler.js",
     "./src/band/audio/toy-sfx.js",
     "./src/band/data/config.js",
+    "./src/band/data/audio-presets.js",
     "./src/band/data/dinos.js",
     "./src/band/data/hats.js",
     "./src/band/graphics/DinoPuppet.js",
