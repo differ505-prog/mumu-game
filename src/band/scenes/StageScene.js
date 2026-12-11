@@ -644,11 +644,12 @@ export default class StageScene extends Phaser.Scene {
     drawProps() {
         const gy = this.groundY();
         const w = this.scale.width;
+        const propLeft = w < MOBILE_BREAKPOINT ? 24 : Math.max(48, w * 0.055);
         const positions = {
-            campfire: { x: Math.max(48, w * 0.055), y: gy - 14 },
+            campfire: { x: propLeft, y: gy - 14 },
             "star-tree": { x: w * 0.93, y: gy - 18 },
             "dino-egg": { x: w * 0.93, y: gy - 22 },
-            lantern: { x: Math.max(48, w * 0.055), y: gy - 24 }
+            lantern: { x: propLeft, y: gy - 24 }
         };
         this.propHomes = positions;
         for (const id of Object.keys(this.propViews)) {
@@ -1464,9 +1465,27 @@ export default class StageScene extends Phaser.Scene {
         const kind = this.chemistryKind(a.dino, b.dino);
         const sound = { warm: "propChime", conductor: "hatPop", sleep: "snore", tall: "boing", drums: "thump", aurora: "starDing" }[kind];
         if (sound) this.playToySfx(sound, kind === "warm" ? "campfire" : undefined);
+        const positions = this.slotPositions();
         for (const puppet of [a, b]) {
-            this.tweens.add({ targets: puppet, x: puppet.x + (puppet === a ? 14 : -14), duration: 260, yoyo: true, ease: "Sine.easeInOut" });
-            this.tweens.add({ targets: puppet, y: puppet.y - 12, duration: 220, yoyo: true, repeat: 1, ease: "Quad.easeOut" });
+            const idx = puppet.getData ? puppet.getData("slotIndex") : -1;
+            const home = positions[idx] || { x: puppet.x, y: puppet.y };
+            this.tweens.add({
+                targets: puppet,
+                x: home.x + (puppet === a ? 14 : -14),
+                duration: 260,
+                yoyo: true,
+                ease: "Sine.easeInOut",
+                onComplete: () => { if (puppet.active) puppet.setPosition(home.x, home.y); }
+            });
+            this.tweens.add({
+                targets: puppet,
+                y: home.y - 12,
+                duration: 220,
+                yoyo: true,
+                repeat: 1,
+                ease: "Quad.easeOut",
+                onComplete: () => { if (puppet.active) puppet.y = home.y; }
+            });
         }
         const cx = (a.x + b.x) / 2;
         const cy = Math.min(a.y, b.y) - 70;

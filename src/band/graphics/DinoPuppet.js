@@ -532,7 +532,7 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
                 repeat: -1,
                 ease: "Sine.easeInOut"
             });
-        } else {
+        } else if (!this.spotlight) {
             this.eyeL.setScale(1, 1);
             this.eyeR.setScale(1, 1);
             this.eyeHighlights.setAlpha(1);
