@@ -223,11 +223,11 @@ export default class StageScene extends Phaser.Scene {
         const gy = this.groundY();
         if (w < MOBILE_BREAKPOINT) {
             this.bubbleView.setScale(0.86);
-            this.bubbleView.setPosition(w / 2, Math.max(210, gy - 245));
+            this.bubbleView.setPosition(w / 2, Math.max(198, gy - 238));
         } else {
             this.bubbleView.setScale(1);
-            const x = Math.max(96, Math.min(w * 0.19, 240));
-            this.bubbleView.setPosition(x, gy - 110);
+            const x = Math.max(108, Math.min(w * 0.11, 148));
+            this.bubbleView.setPosition(x, gy - 122);
         }
         this.bubbleView.setDepth(28);
     }
@@ -549,8 +549,11 @@ export default class StageScene extends Phaser.Scene {
             return mobile;
         }
 
-        const spread = Math.min(w - 120, this.barMode ? 1080 : 1000);
-        const startX = w / 2 - spread / 2;
+        // 桌機版左側保留 250px 草地／雪地專區給孵蛋與營火，避免跟 Slot 0 恐龍重疊
+        const leftPad = Math.min(250, w * 0.21);
+        const rightPad = 84;
+        const spread = Math.min(w - leftPad - rightPad, this.barMode ? 1020 : 900);
+        const startX = leftPad + Math.max(0, (w - leftPad - rightPad - spread) / 2);
         /** @type {Array<{x: number, y: number}>} */
         const list = [];
         for (let i = 0; i < STAGE_SLOTS; i++) {
@@ -642,10 +645,10 @@ export default class StageScene extends Phaser.Scene {
         const gy = this.groundY();
         const w = this.scale.width;
         const positions = {
-            campfire: { x: w * 0.09, y: gy - 14 },
-            "star-tree": { x: w * 0.91, y: gy - 18 },
-            "dino-egg": { x: w * 0.91, y: gy - 22 },
-            lantern: { x: w * 0.09, y: gy - 24 }
+            campfire: { x: Math.max(48, w * 0.055), y: gy - 14 },
+            "star-tree": { x: w * 0.93, y: gy - 18 },
+            "dino-egg": { x: w * 0.93, y: gy - 22 },
+            lantern: { x: Math.max(48, w * 0.055), y: gy - 24 }
         };
         this.propHomes = positions;
         for (const id of Object.keys(this.propViews)) {

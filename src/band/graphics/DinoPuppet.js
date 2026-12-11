@@ -390,11 +390,12 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
      * @returns {void}
      */
     doBlink() {
+        if (!this.active || this.spotlight || this.mood === "sleeping") return;
         this.eyeL.setScale(1, 0.12);
         this.eyeR.setScale(1, 0.12);
         this.eyeHighlights.setAlpha(0);
         this.scene.time.delayedCall(110, () => {
-            if (!this.active) return;
+            if (!this.active || this.spotlight || this.mood === "sleeping") return;
             this.eyeL.setScale(1, 1);
             this.eyeR.setScale(1, 1);
             this.eyeHighlights.setAlpha(1);

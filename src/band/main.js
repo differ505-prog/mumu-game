@@ -393,24 +393,6 @@ function bootstrap() {
         wireGameplay();
         app.restoreFromSave();
         app.syncSlots();
-
-        // 首次進場 3 秒無字引導小手（之後不再打擾）
-        try {
-            const onboarded = typeof localStorage !== "undefined" && localStorage.getItem("mumu_toybox_onboarded_v1") === "1";
-            const stage = app.getStage();
-            if (!onboarded && stage && typeof stage.showOnboardingHand === "function") {
-                stage.showOnboardingHand();
-                const dismiss = () => {
-                    if (app.getStage()) app.getStage().dismissOnboardingHand();
-                    window.removeEventListener("pointerdown", dismiss);
-                    window.removeEventListener("keydown", dismiss);
-                };
-                window.addEventListener("pointerdown", dismiss, { once: true });
-                window.addEventListener("keydown", dismiss, { once: true });
-            }
-        } catch {
-            // 引導失敗不影響遊戲
-        }
     };
 
     if (document.readyState === "loading") {
