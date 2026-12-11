@@ -258,6 +258,18 @@ export function createToyDock(rootEl, ctx) {
     }
 
     /**
+     * 閃金指路：左下「播放」球閃金 2500ms（孵蛋提示燈）。
+     * @returns {void}
+     */
+    function flashHint() {
+        if (!leftCol) return;
+        const ball = leftCol.querySelector(".toy-ball--gold") || leftCol.querySelector(".toy-ball");
+        if (!ball) return;
+        ball.classList.add("toy-ball--beacon");
+        setTimeout(() => ball.classList.remove("toy-ball--beacon"), 2500);
+    }
+
+    /**
      * 重建整個托盤。
      * @returns {void}
      */
@@ -321,6 +333,7 @@ export function createToyDock(rootEl, ctx) {
     return {
         render,
         highlightRole,
+        flashHint,
         /**
          * 顯示／隱藏。
          * @param {boolean} show

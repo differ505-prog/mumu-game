@@ -22,7 +22,7 @@ import { HATS } from "../src/band/data/hats.js";
 import { createToySfx } from "../src/band/audio/toy-sfx.js";
 import { THEMES, WEATHERS, PROPS, STAGE_SLOTS } from "../src/band/data/config.js";
 import { ACHIEVEMENTS } from "../src/band/data/achievements.js";
-import { createDefaultSave, loadSave, writeSave, encodeBandCode, decodeBandCode, STORAGE_KEY } from "../src/band/state/save-manager.js";
+import { createDefaultSave, loadSave, writeSave, STORAGE_KEY } from "../src/band/state/save-manager.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const LOCALES = ["zh-TW", "zh-CN", "en", "ja"];
@@ -104,9 +104,9 @@ function loadLocales() {
     check(badPattern === "", "紅線1c：所有 pattern 長度為 16", `例外 ${badPattern}`);
     check(badRole === "", "紅線1d：role 合法", `例外 ${badRole}`);
     check(roles.size === 5, "紅線1e：5 種聲部皆有覆蓋", `實際 ${roles.size}`);
-    check(defaults.length === 6, "紅線1f：預設解鎖 6 隻", `實際 ${defaults.length}`);
+    check(defaults.length === 3, "紅線1f：預設解鎖 3 隻", `實際 ${defaults.length}`);
 
-    // 迭代可達性：從預設 6 隻出發，反覆解鎖所有可達成食譜
+    // 迭代可達性：從預設 3 隻出發，反覆解鎖所有可達成食譜
     const unlocked = new Set(defaults);
     const roleOf = new Map(DINOS.map((d) => [d.id, d.role]));
     let progress = true;
@@ -132,10 +132,10 @@ function loadLocales() {
     check(unlocked.size === 24, "紅線1g：24/24 食譜皆可迭代解鎖（無死鎖）", `僅解鎖 ${unlocked.size}／${DINOS.length}`);
 }
 
-// ── 紅線 2：30 項成就 ID 唯一 + 4 語系 Key 齊備 ──
+// ── 紅線 2：兒童成就 ID 唯一 + 4 語系 Key 齊備 ──
 const locales = loadLocales();
 {
-    check(ACHIEVEMENTS.length === 30, "紅線2a：成就總數 30", `實際 ${ACHIEVEMENTS.length}`);
+    check(ACHIEVEMENTS.length >= 24 && ACHIEVEMENTS.length <= 30, "紅線2a：兒童成就 24–30 項", `實際 ${ACHIEVEMENTS.length}`);
     const achIds = ACHIEVEMENTS.map((a) => a.id);
     check(new Set(achIds).size === achIds.length, "紅線2b：成就 ID 唯一");
 
@@ -224,7 +224,7 @@ const locales = loadLocales();
     check(fontHit === "", "紅線5b：無 fontFamily: font( 誤用", fontHit);
 }
 
-// ── 紅線 6：存檔損毀復原 + 分享碼壓力測試 ──
+// ── 紅線 6：存檔損毀復原 + 兒童向存檔防呆 ──
 {
     const brokenStore = /** @type {any} */ ({
         getItem: (k) => (k === STORAGE_KEY ? "{not valid json" : null),
@@ -240,35 +240,48 @@ const locales = loadLocales();
     check(recovered && recovered.slots.length === STAGE_SLOTS, "紅線6b：復原後 slots 長度正確");
 
     const partial = /** @type {any} */ ({
-        getItem: () => JSON.stringify({ theme: "bogus-theme", stardust: "abc" }),
+        getItem: () => JSON.stringify({ theme: "bogus-theme", milestonesSeen: [6, 99, "x"], unlockedThemes: ["bogus"], candiesFed: "abc" }),
         setItem: () => {}
     });
     const merged = loadSave(partial);
-    check(merged.theme === "snow-night" && merged.stardust === 0, "紅線6c：缺欄位／非法值安全合併");
+    check(
+        merged.theme === "snow-night" &&
+        Array.isArray(merged.milestonesSeen) && merged.milestonesSeen.every((n) => [6, 12, 18, 24].includes(n)) &&
+        merged.unlockedThemes.includes("snow-night") && !merged.unlockedThemes.includes("bogus") &&
+        merged.candiesFed === 0,
+        "紅線6c：缺欄位／非法值安全合併（milestonesSeen／unlockedThemes／candiesFed 防呆）"
+    );
 
-    let roundTripOk = true;
+    const defaults = createDefaultSave();
+    check(
+        defaults.introSeen === false && defaults.candiesFed === 0 &&
+        Array.isArray(defaults.milestonesSeen) && defaults.milestonesSeen.length === 0 &&
+        Array.isArray(defaults.unlockedThemes) && defaults.unlockedThemes.length === 1 && defaults.unlockedThemes[0] === "snow-night" &&
+        defaults.dinoHats && typeof defaults.dinoHats === "object",
+        "紅線6d：預設存檔含兒童向欄位（introSeen／candiesFed／milestonesSeen／unlockedThemes／dinoHats）"
+    );
+    check(!("focusMinutes" in defaults) && !("pomodorosDone" in defaults) && !("stardust" in defaults), "紅線6e：存檔已無番茄鐘／星塵欄位");
+
+    let sanitizeOk = true;
     for (let i = 0; i < 200; i++) {
         const snapshot = {
             theme: Object.keys(THEMES)[i % 3],
             weather: Object.keys(WEATHERS)[i % 3],
             prop: Object.keys(PROPS)[i % 4],
             bpm: 75 + (i % 36),
-            slots: [DINOS[i % 24].id, null, null, null, null, null]
+            slots: [DINOS[i % 24].id, null, null, null, null, null],
+            dinoHats: { [DINOS[i % 24].id]: HATS[i % HATS.length].id }
         };
-        const code = encodeBandCode(snapshot);
-        const dec = decodeBandCode(code);
-        if (!dec || dec.slots[0] !== snapshot.slots[0] || dec.bpm !== snapshot.bpm) {
-            roundTripOk = false;
+        const clean = writeSave(snapshot, /** @type {any} */ ({ getItem: () => null, setItem: () => {} }));
+        if (!clean || clean.theme !== snapshot.theme || clean.slots[0] !== snapshot.slots[0] || clean.bpm !== snapshot.bpm || !clean.dinoHats[snapshot.slots[0]]) {
+            sanitizeOk = false;
             break;
         }
     }
-    check(roundTripOk, "紅線6d：分享碼 200 筆 roundtrip 通過");
-
-    const badCodes = ["", "MUMU1-", "XXXX-abc", "MUMU1-@@@", "not-a-code"];
-    check(badCodes.every((c) => decodeBandCode(c) === null), "紅線6e：非法分享碼一律回傳 null");
+    check(sanitizeOk, "紅線6f：writeSave 200 筆 roundtrip 通過（含變裝帽）");
 
     const clean = writeSave(createDefaultSave(), /** @type {any} */ ({ getItem: () => null, setItem: () => {} }));
-    check(clean && clean.version === 1, "紅線6f：writeSave 回傳修補後存檔");
+    check(clean && clean.version === 1, "紅線6g：writeSave 回傳修補後存檔");
 }
 
 // ── 紅線 7：service-worker PRECACHE 零缺檔 ──

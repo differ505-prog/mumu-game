@@ -14,7 +14,9 @@
  */
 
 import { JSDOM } from "jsdom";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 let passed = 0;
 let failed = 0;
@@ -174,7 +176,7 @@ assert(mainVisibleText.length === 0, "主畫面 #band-ui-root 可見文字總字
 process.stdout.write("\n[2] ToyDock 底部大圓球托盤\n");
 assert(!!document.getElementById("toy-dock"), "ToyDock 根節點 #toy-dock 已建立");
 const dinoBalls = document.querySelectorAll(".toy-ball--dino");
-assert(dinoBalls.length === 6, "預設恐龍圓球 = 6（不塞入未解鎖鎖頭）", "實際 " + dinoBalls.length);
+assert(dinoBalls.length === 3, "預設恐龍圓球 = 3（新手三隻，不塞入未解鎖鎖頭）", "實際 " + dinoBalls.length);
 dock.setMode("hats");
 const hatBalls = document.querySelectorAll(".toy-ball--hat");
 assert(hatBalls.length === 7, "帽子模式顯示 6 頂帽子 + 1 顆摘帽球 = 7", "實際 " + hatBalls.length);
@@ -190,9 +192,14 @@ assert(worldBtns.length === 3, "左上角世界玩具球 = 3 顆", "實際 " + w
 worldBtns[0].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 worldBtns[1].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 worldBtns[2].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
-assert(appliedTheme !== "snow-night", "點世界球切換生態主題", appliedTheme);
+assert(appliedTheme === "snow-night", "3 隻時僅開放雪夜（漸進解鎖）", appliedTheme);
 assert(appliedWeather !== "snow", "點天氣球切換天氣", appliedWeather);
 assert(appliedProp !== "campfire", "點營地道具球切換道具", appliedProp);
+// 集滿 12 隻後生態球會循環到恐龍谷／冰晶極光灣
+save.unlockedDinos = DINOS.slice(0, 12).map((d) => d.id);
+worldToys.render();
+document.querySelectorAll(".world-toys .toy-ball")[0].dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+assert(appliedTheme !== "snow-night", "12 隻後世界球可切換生態主題", appliedTheme);
 
 /* ── 4. ParentGate 防誤觸家長鎖 ── */
 process.stdout.write("\n[4] ParentGate 家長長按 3 秒鎖\n");
@@ -215,7 +222,7 @@ stickerBook.open();
 const stickerCards = document.querySelectorAll(".sticker-card");
 assert(stickerCards.length === 24, "貼紙冊顯示全部 24 張貼紙", "實際 " + stickerCards.length);
 const lockedStickers = document.querySelectorAll(".sticker-card--locked");
-assert(lockedStickers.length === 18, "未解鎖貼紙 = 18 張", "實際 " + lockedStickers.length);
+assert(lockedStickers.length === DINOS.length - save.unlockedDinos.length, "未解鎖貼紙 = 全部減去已解鎖", "實際 " + lockedStickers.length);
 const lockedText = Array.from(lockedStickers).map((el) => collectVisibleText(el)).join("");
 assert(lockedText.length === 0, "未解鎖貼紙零文字（純圖案配方徽章）", "發現: " + lockedText);
 stickerBook.close();
@@ -302,7 +309,71 @@ process.stdout.write("\n[8] 「3 秒懂規則」無字引導閉環\n");
     assert(/setHatTarget/.test(puppetSrc), "DinoPuppet 提供 setHatTarget");
 }
 
-/* ── 9. 清理 ── */
+/* ── 9. 冷開場、四幕里程碑、眼神追蹤與蛋戲劇 ── */
+process.stdout.write("\n[9] 冷開場・四幕里程碑・演技互動\n");
+{
+    const { playColdOpen } = await import("../src/band/scenes/IntroDirector.js");
+    const { getPendingMilestone, applyMilestoneRewards, hasDiscoBall, getUnlockedThemes, getUnlockedProps } = await import("../src/band/scenes/MilestoneDirector.js");
+    assert(typeof playColdOpen === "function", "IntroDirector 匯出 playColdOpen");
+    assert(getPendingMilestone(6, []) === 6 && getPendingMilestone(6, [6]) === 0 && getPendingMilestone(24, [6, 12]) === 18, "getPendingMilestone 依門檻依序觸發");
+    assert(getPendingMilestone(12, [6]) === 12, "集滿 12 隻但只看過 6 隻 → 下一幕為 12");
+    const fakeSave = { milestonesSeen: [], unlockedThemes: ["snow-night"] };
+    applyMilestoneRewards(fakeSave, 6);
+    assert(fakeSave.unlockedThemes.includes("dino-valley") && fakeSave.milestonesSeen.includes(6), "第一幕開啟恐龍谷並記錄已演出");
+    applyMilestoneRewards(fakeSave, 12);
+    assert(fakeSave.unlockedThemes.includes("crystal-bay"), "第二幕開啟冰晶極光灣");
+    assert(!hasDiscoBall(fakeSave), "終幕前無迪斯可星光球");
+    applyMilestoneRewards(fakeSave, 24);
+    assert(hasDiscoBall(fakeSave), "終幕後永久解鎖迪斯可星光球");
+    assert(getUnlockedThemes(0).length === 1 && getUnlockedThemes(6).length === 2 && getUnlockedThemes(12).length === 3, "場景解鎖 1 → 2 → 3（0 死鎖）");
+    assert(getUnlockedProps(0).length === 2 && getUnlockedProps(12).length === 4, "進階道具於 12 隻解鎖");
+
+    const puppetSrc = readFileSync(new URL("src/band/graphics/DinoPuppet.js", rootDir), "utf8");
+    assert(/setGazeTarget\s*\(/.test(puppetSrc) && /setLifted\s*\(/.test(puppetSrc) && /setMagicAura\s*\(/.test(puppetSrc), "DinoPuppet 提供眼神追蹤／拎起形變／魔法外框");
+    const stageText = readFileSync(new URL("src/band/scenes/StageScene.js", rootDir), "utf8");
+    assert(/draggingPuppet/.test(stageText) && /newbornPuppet/.test(stageText), "StageScene 眼神追蹤優先級（拖曳 > 剛破殼 > 聚光位）");
+    assert(/playAdjacencyChemistry/.test(stageText) && /chemistryKind/.test(stageText), "StageScene 6 組相鄰夥伴小劇場");
+    assert(/dropCandy/.test(stageText) && /candy-feed-dino/.test(stageText), "StageScene 星星軟糖雙重玩法");
+
+    const eggText = readFileSync(new URL("src/band/graphics/EggBubbleView.js", rootDir), "utf8");
+    assert(/setDrama\s*\(/.test(eggText) && /setHintBeacon\s*\(/.test(eggText), "EggBubbleView 4 種戲劇演技＋20 秒提示燈");
+    const { createRecipeLure: makeLure, classifyDrama } = await import("../src/band/systems/recipe-lure.js");
+    const dramas = new Set(DINOS.filter((d) => d.recipe).map((d) => classifyDrama(d)));
+    assert(dramas.size >= 3, "classifyDrama 至少覆蓋 3 種戲劇類型", Array.from(dramas).join(","));
+    const stuckLure = makeLure({ getUnlockedIds: () => [] });
+    stuckLure.tick(21, { theme: "snow-night", weather: "snow", prop: "campfire", activeRoles: [], activeCount: 0 });
+    const stuckInfo = stuckLure.getActiveTarget() || stuckLure.getSuggestedTarget({});
+    assert(Boolean(stuckInfo && stuckInfo.needsHintBeacon === true), "同一顆蛋停滯 >= 20 秒回傳 needsHintBeacon");
+    stuckLure.destroy();
+
+    // 全專案零 pomodoro / BandCode / stardust 字樣
+    const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const p = join(dir, e.name);
+        return e.isDirectory() ? walk(p) : [p];
+    });
+    const bandRoot = fileURLToPath(new URL("../src/band", import.meta.url));
+    const bandFiles = walk(bandRoot).filter((p) => /\.(js|json|css)$/.test(p));
+    const banned = /pomodoro|BandCode|stardust/i;
+    const dirty = bandFiles.filter((p) => banned.test(readFileSync(p, "utf8")));
+    assert(dirty.length === 0, "全專案零 pomodoro／BandCode／stardust 字樣", dirty.join(","));
+
+    // 掃描 src/band 所有 t("...") 鍵值必存在於 zh-TW.json（0 missing key）
+    const zhTW = JSON.parse(readFileSync(new URL("../src/band/i18n/locales/zh-TW.json", import.meta.url), "utf8"));
+    const keySet = new Set(Object.keys(zhTW));
+    const missing = new Set();
+    for (const p of bandFiles.filter((f) => f.endsWith(".js"))) {
+        const txt = readFileSync(p, "utf8");
+        for (const m of txt.matchAll(/\bt\(\s*"([^"]+)"/g)) {
+            const key = m[1];
+            // 動態拼接鍵（如 t("dino." + id + ".name")）不在靜態掃描範圍
+            if (key.endsWith(".") || key.includes("${") || keySet.has(key)) continue;
+            missing.add(key);
+        }
+    }
+    assert(missing.size === 0, "src/band 所有 t() 鍵值皆存在於 zh-TW.json（0 missing）", Array.from(missing).join(","));
+}
+
+/* ── 10. 清理 ── */
 dock.destroy();
 worldToys.destroy();
 parentGate.destroy();

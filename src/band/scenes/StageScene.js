@@ -11,6 +11,8 @@ import { THEMES, WEATHERS, PROPS, STAGE_SLOTS, ROLE_COLORS } from "../data/confi
 import { getDinoById } from "../data/dinos.js";
 import DinoPuppet from "../graphics/DinoPuppet.js";
 import EggBubbleView from "../graphics/EggBubbleView.js";
+import { playColdOpen } from "./IntroDirector.js";
+import { getPendingMilestone, applyMilestoneRewards, hasDiscoBall, playMilestone } from "./MilestoneDirector.js";
 import { t } from "../i18n/i18n.js";
 
 /** 席位熱區尺寸（px）。 */
@@ -91,6 +93,18 @@ export default class StageScene extends Phaser.Scene {
         this.spotlightDim = null;
         /** @type {any} 聚光燈獨奏光柱 */
         this.spotBeam = null;
+        /** @type {any} 拖曳中的恐龍 */
+        this.draggingPuppet = null;
+        /** @type {any} 剛破殼的新生恐龍 */
+        this.newbornPuppet = null;
+        /** @type {any[]} 地上的星星軟糖 */
+        this.candies = [];
+        /** @type {any} 迪斯可星光球 */
+        this.discoBall = null;
+        /** @type {number} 上次觸發相鄰彩蛋的小節數 */
+        this.lastChemistryBar = -1;
+        /** @type {any} 開場演出 */
+        this.coldOpen = null;
 
         if (this.barMode) {
             this.cameras.main.setBackgroundColor("rgba(0,0,0,0)");
@@ -151,6 +165,8 @@ export default class StageScene extends Phaser.Scene {
         if (typeof window !== "undefined" && window.bandApp && typeof window.bandApp.syncSlots === "function") {
             window.bandApp.syncSlots();
         }
+        // 重載頁面也要恢復迪斯可星光球（24 隻集滿）
+        this.checkMilestones();
 
         // 看圖孵蛋泡泡：先建立視覺物件（由 gameplay-wiring 每幀更新條件）
         this.bubbleView = new EggBubbleView(this, 0, 0, {
@@ -164,12 +180,36 @@ export default class StageScene extends Phaser.Scene {
         this.bubbleView.setVisible(false);
         this.layoutBubbleView();
 
-        // 首次進場：於舞台實際建立完成後自動顯示 3 秒無字動畫小手（任一互動即淡出並記錄）
-        try {
-            const onboarded = typeof localStorage !== "undefined" && localStorage.getItem("mumu_toybox_onboarded_v1") === "1";
-            if (!onboarded) this.showOnboardingHand();
-        } catch {
-            // 隱私模式忽略
+        // 首次進場：12 秒零文字 Cold Open（看過則直接顯示引導小手）
+        const introSeen = Boolean(window.bandApp && window.bandApp.save && window.bandApp.save.introSeen);
+        if (!introSeen) {
+            this.time.delayedCall(600, () => {
+                if (!this.scene || !this.scene.isActive()) return;
+                const app = window.bandApp;
+                this.coldOpen = playColdOpen(this, {
+                    toySfx: app ? app.toySfx : null,
+                    onDone: () => {
+                        this.coldOpen = null;
+                        if (app && typeof app.persist === "function") app.persist();
+                        // Cold Open 結束才啟動合奏（首次互動已解鎖 AudioContext 時）
+                        try {
+                            if (app && app.mixer && !app.mixer.isPlaying()) {
+                                app.mixer.start();
+                                if (app.dock) app.dock.render();
+                            }
+                        } catch {
+                            // 音訊啟動失敗不影響遊玩
+                        }
+                    }
+                });
+            });
+        } else {
+            try {
+                const onboarded = typeof localStorage !== "undefined" && localStorage.getItem("mumu_toybox_onboarded_v1") === "1";
+                if (!onboarded) this.showOnboardingHand();
+            } catch {
+                // 隱私模式忽略
+            }
         }
     }
 
@@ -579,6 +619,15 @@ export default class StageScene extends Phaser.Scene {
             const zone = this.add.zone(0, 0, 76, 76).setInteractive({ useHandCursor: true });
             zone.setName("prop-" + prop.id);
             zone.on("pointerdown", () => this.onPropClick(prop.id));
+            // 營火／提燈可拖近恐龍蛋取暖
+            if (prop.id === "campfire" || prop.id === "lantern") {
+                this.input.setDraggable(zone);
+                zone.on("drag", (_pointer, dragX, dragY) => {
+                    zone.setPosition(dragX, dragY);
+                    gfx.setPosition(dragX, dragY);
+                });
+                zone.on("dragend", () => this.onPropDragEnd(prop.id));
+            }
             this.propLayer.add([gfx, zone]);
             this.propViews[prop.id] = { gfx, zone, kind: prop.kind };
         }
@@ -598,6 +647,7 @@ export default class StageScene extends Phaser.Scene {
             "dino-egg": { x: w * 0.91, y: gy - 22 },
             lantern: { x: w * 0.09, y: gy - 24 }
         };
+        this.propHomes = positions;
         for (const id of Object.keys(this.propViews)) {
             const view = this.propViews[id];
             const p = positions[id] || { x: 40, y: gy };
@@ -692,6 +742,32 @@ export default class StageScene extends Phaser.Scene {
             });
             this.weatherParticles.push(dot);
         }
+    }
+
+    /**
+     * 營火／提燈拖曳結束：拖近恐龍蛋 110px 內 → 暖心金星並彈回角落。
+     * @param {string} propId
+     * @returns {void}
+     */
+    onPropDragEnd(propId) {
+        const view = this.propViews[propId];
+        const home = this.propHomes ? this.propHomes[propId] : null;
+        if (!view || !home) return;
+        const egg = this.bubbleView && this.bubbleView.active && this.bubbleView.visible ? this.bubbleView : null;
+        const near = egg ? Phaser.Math.Distance.Between(view.zone.x, view.zone.y, egg.x, egg.y) <= 110 : false;
+        if (near) {
+            this.playToySfx("propChime", propId);
+            this.burstParticles(0xffd166, 14);
+            this.tweens.add({ targets: view.gfx, scaleX: 1.2, scaleY: 1.2, duration: 130, yoyo: true });
+            this.emitEvent("prop-warm-egg", propId);
+        }
+        this.tweens.add({
+            targets: [view.zone, view.gfx],
+            x: home.x,
+            y: home.y,
+            duration: 260,
+            ease: "Back.easeOut"
+        });
     }
 
     /**
@@ -1104,6 +1180,25 @@ export default class StageScene extends Phaser.Scene {
     }
 
     /**
+     * 將所有恐龍彈回各自席位座標（拖曳取消或未換位時）。
+     * @returns {void}
+     */
+    layoutPuppetsToSlots() {
+        const positions = this.slotPositions();
+        for (let i = 0; i < this.puppets.length; i++) {
+            const puppet = this.puppets[i];
+            if (!puppet || !positions[i]) continue;
+            this.tweens.add({
+                targets: puppet,
+                x: positions[i].x,
+                y: positions[i].y,
+                duration: 240,
+                ease: "Back.easeOut"
+            });
+        }
+    }
+
+    /**
      * 顯示發光恐龍蛋與孵化進度環。
      * @param {number} progress 0–1
      * @param {string} _dinoId
@@ -1147,9 +1242,12 @@ export default class StageScene extends Phaser.Scene {
             repeat: 3,
             ease: "Sine.easeInOut"
         });
+        this.newbornPuppet = puppet;
         this.time.delayedCall(2600, () => {
+            if (this.newbornPuppet === puppet) this.newbornPuppet = null;
             if (puppet.active) puppet.destroy();
         });
+        this.checkMilestones();
     }
 
     /**
@@ -1203,6 +1301,7 @@ export default class StageScene extends Phaser.Scene {
         this.layoutMeteorStar();
         this.layoutBubbleView();
         this.drawProps();
+        if (this.discoBall && typeof this.discoBall.layout === "function") this.discoBall.layout();
         const positions = this.slotPositions();
         const isMobile = this.scale.width < MOBILE_BREAKPOINT;
         const puppetScale = isMobile ? 0.78 : 1.22;
@@ -1248,6 +1347,11 @@ export default class StageScene extends Phaser.Scene {
         if (!gameObject) return;
         gameObject.setAlpha(0.85);
         if (typeof gameObject.setDragging === "function") gameObject.setDragging(true);
+        if (gameObject instanceof DinoPuppet) {
+            this.draggingPuppet = gameObject;
+            if (typeof gameObject.setLifted === "function") gameObject.setLifted(true);
+            this.playToySfx("slideWhistle", true);
+        }
     }
 
     /**
@@ -1260,6 +1364,11 @@ export default class StageScene extends Phaser.Scene {
         if (!gameObject) return;
         gameObject.setAlpha(1);
         if (typeof gameObject.setDragging === "function") gameObject.setDragging(false);
+        if (gameObject instanceof DinoPuppet) {
+            if (this.draggingPuppet === gameObject) this.draggingPuppet = null;
+            if (typeof gameObject.setLifted === "function") gameObject.setLifted(false);
+            this.playToySfx("thump");
+        }
         const dinoId = gameObject.getData ? gameObject.getData("dinoId") : null;
         const fromIndex = gameObject.getData ? gameObject.getData("slotIndex") : -1;
         if (typeof fromIndex !== "number" || fromIndex < 0) return;
@@ -1275,7 +1384,10 @@ export default class StageScene extends Phaser.Scene {
         if (index < 0) {
             // 拖到舞台外遠處 → 清除席位
             this.emitEvent("slot-clear", fromIndex);
+            return;
         }
+        // 拖回原位或未換位 → 彈回席位座標
+        this.layoutPuppetsToSlots?.();
     }
 
     /**
@@ -1284,8 +1396,12 @@ export default class StageScene extends Phaser.Scene {
      * @param {any} gameObject
      * @returns {void}
      */
-    onDrag(pointer, gameObject) {
+    onDrag(pointer, gameObject, dragX, dragY) {
         if (!gameObject) return;
+        // 關鍵：Phaser 不會自動移動被拖曳物件，必須手動套用 dragX/dragY
+        if (typeof gameObject.setPosition === "function" && typeof dragX === "number" && typeof dragY === "number") {
+            gameObject.setPosition(dragX, dragY);
+        }
         const index = this.findSlotAt(pointer.worldX, pointer.worldY);
         for (let i = 0; i < this.slotViews.length; i++) {
             this.slotViews[i].hovered = i === index;
@@ -1318,6 +1434,253 @@ export default class StageScene extends Phaser.Scene {
         for (const puppet of this.puppets) {
             if (puppet) puppet.onBeat(info.step);
         }
+        const mixer = window.bandApp ? window.bandApp.mixer : null;
+        if (mixer && typeof mixer.getBarsElapsed === "function") {
+            const bars = mixer.getBarsElapsed();
+            if (bars > 0 && bars % 8 === 0 && bars !== this.lastChemistryBar) {
+                this.lastChemistryBar = bars;
+                this.playAdjacencyChemistry();
+            }
+        }
+    }
+
+    /**
+     * 6 組相鄰夥伴互動小劇場（每 8 小節）。
+     * @returns {void}
+     */
+    playAdjacencyChemistry() {
+        const pairs = [];
+        for (let i = 0; i < this.puppets.length - 1; i++) {
+            const a = this.puppets[i];
+            const b = this.puppets[i + 1];
+            if (a && b && a.active && b.active) pairs.push([a, b]);
+        }
+        if (pairs.length === 0) return;
+        const pick = pairs[Math.floor(Math.random() * pairs.length)];
+        const [a, b] = pick;
+        const kind = this.chemistryKind(a.dino, b.dino);
+        const sound = { warm: "propChime", conductor: "hatPop", sleep: "snore", tall: "boing", drums: "thump", aurora: "starDing" }[kind];
+        if (sound) this.playToySfx(sound, kind === "warm" ? "campfire" : undefined);
+        for (const puppet of [a, b]) {
+            this.tweens.add({ targets: puppet, x: puppet.x + (puppet === a ? 14 : -14), duration: 260, yoyo: true, ease: "Sine.easeInOut" });
+            this.tweens.add({ targets: puppet, y: puppet.y - 12, duration: 220, yoyo: true, repeat: 1, ease: "Quad.easeOut" });
+        }
+        const cx = (a.x + b.x) / 2;
+        const cy = Math.min(a.y, b.y) - 70;
+        const color = kind === "warm" ? 0xff9f45 : kind === "sleep" ? 0xc084fc : kind === "aurora" ? 0x7dd3fc : 0xffd166;
+        for (let i = 0; i < 8; i++) {
+            const dot = this.add.circle(cx, cy, Phaser.Math.FloatBetween(3, 6), color, 0.9).setDepth(41);
+            this.tweens.add({ targets: dot, x: cx + Phaser.Math.Between(-40, 40), y: cy - Phaser.Math.Between(20, 60), alpha: 0, duration: 700, ease: "Cubic.easeOut", onComplete: () => { if (dot.active) dot.destroy(); } });
+        }
+    }
+
+    /**
+     * 判定兩隻恐龍的彩蛋類型。
+     * @param {any} a
+     * @param {any} b
+     * @returns {string}
+     */
+    chemistryKind(a, b) {
+        if (!a || !b) return "warm";
+        const ids = [a.id, b.id];
+        if (ids.includes("mumu-conductor")) return "conductor";
+        if (a.role === "beat" && b.role === "beat") return "drums";
+        if ((a.role === "harmony" || a.bodyType === "cloud") && (b.role === "harmony" || b.bodyType === "cloud")) return "aurora";
+        if ((a.instrument === "music_box" && b.instrument === "music_box")) return "sleep";
+        if ((a.bodyType === "brachio") !== (b.bodyType === "brachio")) return "tall";
+        // 取暖組合：一只帶暖色（火／橙）＋一只冷色（藍／白）夥伴
+        const isWarmDino = (d) => [0xff9f45, 0xff7b72, 0xffd166].includes(d.palette && d.palette.accent);
+        const isCoolDino = (d) => [0x38bdf8, 0xbae6fd, 0xffffff, 0x8be9fd].includes(d.palette && d.palette.accent);
+        if ((isWarmDino(a) && isCoolDino(b)) || (isWarmDino(b) && isCoolDino(a))) return "warm";
+        return "warm";
+    }
+
+    /**
+     * 檢查四幕派對與場景解鎖（孵化後或進場時）。
+     * @returns {void}
+     */
+    checkMilestones() {
+        const app = window.bandApp;
+        if (!app || !app.save) return;
+        const count = Array.isArray(app.save.unlockedDinos) ? app.save.unlockedDinos.length : 0;
+        const pending = getPendingMilestone(count, app.save.milestonesSeen);
+        if (pending > 0 && !this.milestoneShow) {
+            applyMilestoneRewards(app.save, pending);
+            if (typeof app.persist === "function") app.persist();
+            this.milestoneShow = playMilestone(this, pending, {
+                toySfx: app.toySfx,
+                onDone: () => {
+                    this.milestoneShow = null;
+                    if (app.worldToys && typeof app.worldToys.render === "function") app.worldToys.render();
+                    if (app.dock && typeof app.dock.render === "function") app.dock.render();
+                }
+            });
+        } else if (pending === 0) {
+            applyMilestoneRewards(app.save, count);
+        }
+        if (hasDiscoBall(app.save) && !this.discoBall) this.createDiscoBall();
+    }
+
+    /**
+     * 重看已解鎖的派對安可秀（貼紙冊里程碑圖章）。
+     * @param {number} count
+     * @returns {void}
+     */
+    replayMilestone(count) {
+        const app = window.bandApp;
+        if (this.milestoneShow && typeof this.milestoneShow.destroy === "function") this.milestoneShow.destroy();
+        this.milestoneShow = playMilestone(this, count, {
+            toySfx: app ? app.toySfx : null,
+            onDone: () => { this.milestoneShow = null; }
+        });
+    }
+
+    /**
+     * 24 隻終幕後永久出現的迪斯可星光球按鈕。
+     * @returns {void}
+     */
+    createDiscoBall() {
+        if (this.discoBall) return;
+        const gfx = this.add.graphics().setDepth(44);
+        const zone = this.add.zone(this.scale.width - 64, 108, 64, 64).setInteractive({ useHandCursor: true });
+        const draw = () => {
+            gfx.clear();
+            gfx.setPosition(this.scale.width - 64, 108);
+            gfx.fillStyle(0xc084fc, 0.35);
+            gfx.fillCircle(0, 0, 30);
+            gfx.fillStyle(0xfff3b0, 1);
+            gfx.fillPoints(starPoints(20, 5, -Math.PI / 2), true);
+            gfx.lineStyle(3, 0x2d1e15, 1);
+            gfx.strokePoints(starPoints(20, 5, -Math.PI / 2), true);
+            gfx.fillStyle(0xffffff, 0.9);
+            gfx.fillCircle(0, 0, 5);
+        };
+        draw();
+        this.tweens.add({ targets: gfx, angle: 360, duration: 6000, repeat: -1 });
+        zone.on("pointerdown", () => this.playDiscoEncore());
+        this.discoBall = { gfx, zone, layout: draw };
+    }
+
+    /**
+     * 迪斯可星光球：一鍵七彩燈光＋煙火安可。
+     * @returns {void}
+     */
+    playDiscoEncore() {
+        const app = window.bandApp;
+        if (app && app.toySfx && typeof app.toySfx.fireworkPop === "function") app.toySfx.fireworkPop();
+        this.burstParticles(0xc084fc, 30);
+        for (const puppet of this.puppets) {
+            if (puppet && puppet.active && typeof puppet.setMagicAura === "function") {
+                puppet.setMagicAura(true);
+                this.time.delayedCall(4000, () => { if (puppet.active) puppet.setMagicAura(false); });
+            }
+        }
+        const overlay = this.add.rectangle(0, 0, this.scale.width, this.scale.height, 0xff7b72, 0.16).setOrigin(0).setDepth(69);
+        this.tweens.add({ targets: overlay, fillAlpha: 0, duration: 2200, onComplete: () => { if (overlay.active) overlay.destroy(); } });
+    }
+
+    /**
+     * 每幀：全場眼神追蹤（優先級：拖曳中 > 剛破殼 > 中央聚光位）。
+     * @returns {void}
+     */
+    update() {
+        if (!this.puppets || this.puppets.length === 0) return;
+        let target = null;
+        if (this.draggingPuppet && this.draggingPuppet.active) {
+            target = { x: this.draggingPuppet.x, y: this.draggingPuppet.y - 20 };
+        } else if (this.newbornPuppet && this.newbornPuppet.active) {
+            target = { x: this.newbornPuppet.x, y: this.newbornPuppet.y - 10 };
+        } else if (this.puppets[SPOTLIGHT_SLOT] && this.puppets[SPOTLIGHT_SLOT].active) {
+            target = { x: this.puppets[SPOTLIGHT_SLOT].x, y: this.puppets[SPOTLIGHT_SLOT].y - 60 };
+        }
+        for (const puppet of this.puppets) {
+            if (!puppet || !puppet.active) continue;
+            if (typeof puppet.setGazeTarget === "function") {
+                if (target) puppet.setGazeTarget(target.x, target.y);
+                else puppet.setGazeTarget(null, null);
+            }
+        }
+    }
+
+    /**
+     * 掉落一顆可拖曳的發光星星軟糖（場上最多 5 顆，超出吃掉最舊）。
+     * @param {number} [x]
+     * @param {number} [y]
+     * @returns {void}
+     */
+    dropCandy(x, y) {
+        const px = Number.isFinite(x) ? x : Phaser.Math.Between(Math.floor(this.scale.width * 0.25), Math.floor(this.scale.width * 0.75));
+        const py = Number.isFinite(y) ? y : this.groundY() - Phaser.Math.Between(10, 30);
+        while (this.candies.length >= 5) {
+            const oldest = this.candies.shift();
+            if (oldest && oldest.active) oldest.destroy();
+        }
+        const candy = this.add.container(px, py).setDepth(38);
+        const gfx = this.add.graphics();
+        gfx.fillStyle(0xfff3b0, 0.35);
+        gfx.fillCircle(0, 0, 18);
+        gfx.fillStyle(0xffd166, 1);
+        gfx.fillPoints(starPoints(12, 5, -Math.PI / 2), true);
+        gfx.lineStyle(2, 0x2d1e15, 1);
+        gfx.strokePoints(starPoints(12, 5, -Math.PI / 2), true);
+        gfx.fillStyle(0xffffff, 0.9);
+        gfx.fillCircle(0, 0, 3);
+        candy.add(gfx);
+        candy.setSize(44, 44);
+        candy.setInteractive(new Phaser.Geom.Circle(0, 0, 26), Phaser.Geom.Circle.Contains);
+        this.input.setDraggable(candy);
+        this.candies.push(candy);
+        this.tweens.add({ targets: candy, y: py - 6, duration: 700, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+
+        candy.on("dragend", () => {
+            if (!candy.active) return;
+            const egg = this.bubbleView && this.bubbleView.active && this.bubbleView.visible ? { x: this.bubbleView.x, y: this.bubbleView.y } : null;
+            if (egg && Math.hypot(candy.x - egg.x, candy.y - egg.y) < 130) {
+                this.emitEvent("candy-feed-egg");
+                this.popCandy(candy);
+                return;
+            }
+            const index = this.nearestSpriteSlot(candy.x, candy.y);
+            if (index >= 0) {
+                this.emitEvent("candy-feed-dino", index);
+                this.popCandy(candy);
+                return;
+            }
+            candy.setPosition(Phaser.Math.Clamp(candy.x, 40, this.scale.width - 40), this.groundY() - 20);
+        });
+    }
+
+    /**
+     * 軟糖被吃掉：爆出彩色音符後移除。
+     * @param {any} candy
+     * @returns {void}
+     */
+    popCandy(candy) {
+        const i = this.candies.indexOf(candy);
+        if (i >= 0) this.candies.splice(i, 1);
+        if (!candy || !candy.active) return;
+        for (let k = 0; k < 8; k++) {
+            const dot = this.add.circle(candy.x, candy.y, Phaser.Math.FloatBetween(2, 5), [0xffd166, 0xff7b72, 0x4ade80, 0x38bdf8, 0xc084fc][k % 5], 0.95).setDepth(39);
+            this.tweens.add({ targets: dot, x: candy.x + Phaser.Math.Between(-30, 30), y: candy.y - Phaser.Math.Between(20, 60), alpha: 0, duration: 620, ease: "Cubic.easeOut", onComplete: () => { if (dot.active) dot.destroy(); } });
+        }
+        candy.destroy();
+    }
+
+    /**
+     * 找出座標最近的席位索引（寬鬆判定）。
+     * @param {number} x
+     * @param {number} y
+     * @returns {number}
+     */
+    nearestSpriteSlot(x, y) {
+        const positions = this.slotPositions();
+        let best = -1;
+        let bestDist = Infinity;
+        for (let i = 0; i < positions.length; i++) {
+            const d = Math.hypot(x - positions[i].x, y - positions[i].y);
+            if (d < bestDist) { bestDist = d; best = i; }
+        }
+        return bestDist <= 110 ? best : -1;
     }
 
     /**

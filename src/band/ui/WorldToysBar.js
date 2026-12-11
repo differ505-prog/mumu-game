@@ -11,6 +11,7 @@
  */
 
 import { THEMES, WEATHERS, PROPS } from "../data/config.js";
+import { getUnlockedThemes, getUnlockedProps } from "../scenes/MilestoneDirector.js";
 import { t } from "../i18n/i18n.js";
 import { toyWorldIcon, toyWeatherIcon, toyPropIcon } from "./toy-icons.js";
 
@@ -60,6 +61,14 @@ export function createWorldToysBar(rootEl, ctx) {
      * @returns {void}
      */
     function apply(kind, id) {
+        if (kind === "theme" && !getUnlockedThemes(unlockedCount()).includes(id)) {
+            playToySfx("boing");
+            return;
+        }
+        if (kind === "prop" && !getUnlockedProps(unlockedCount()).includes(id)) {
+            playToySfx("boing");
+            return;
+        }
         if (ctx && ctx.save) ctx.save[kind] = id;
         const stage = ctx && ctx.game ? ctx.game.scene.getScene("StageScene") : null;
         if (stage) {
@@ -76,6 +85,33 @@ export function createWorldToysBar(rootEl, ctx) {
     }
 
     /**
+     * 目前已解鎖恐龍數。
+     * @returns {number}
+     */
+    function unlockedCount() {
+        const ids = ctx && ctx.save && Array.isArray(ctx.save.unlockedDinos) ? ctx.save.unlockedDinos : [];
+        return ids.length;
+    }
+
+    /**
+     * 目前生態 id。
+     * @returns {string}
+     */
+    function currentThemeId() {
+        const save = ctx && ctx.save ? ctx.save : {};
+        return THEMES[save.theme] ? save.theme : "snow-night";
+    }
+
+    /**
+     * 目前道具 id。
+     * @returns {string}
+     */
+    function currentPropId() {
+        const save = ctx && ctx.save ? ctx.save : {};
+        return PROPS[save.prop] ? save.prop : "campfire";
+    }
+
+    /**
      * 建立一顆世界玩具球。
      * @param {string} label
      * @param {() => string} iconFn
@@ -89,6 +125,8 @@ export function createWorldToysBar(rootEl, ctx) {
         btn.className = "toy-ball toy-ball--world";
         btn.setAttribute("aria-label", label);
         if (worldKind) btn.setAttribute("data-world-kind", worldKind);
+        if (worldKind === "theme" && !getUnlockedThemes(unlockedCount()).includes(currentThemeId())) btn.classList.add("toy-ball--locked");
+        if (worldKind === "prop" && !getUnlockedProps(unlockedCount()).includes(currentPropId())) btn.classList.add("toy-ball--locked");
         btn.innerHTML = iconFn();
         btn.addEventListener("click", () => {
             try {
@@ -111,10 +149,13 @@ export function createWorldToysBar(rootEl, ctx) {
         const weatherId = WEATHERS[save.weather] ? save.weather : "snow";
         const propId = PROPS[save.prop] ? save.prop : "campfire";
 
+        const count = unlockedCount();
+        const openThemes = getUnlockedThemes(count);
+        const openProps = getUnlockedProps(count);
         root.innerHTML = "";
         root.append(
             makeBall(t("toy.world"), () => toyWorldIcon(themeId), () => {
-                const next = nextId(Object.keys(THEMES), themeId);
+                const next = nextId(Object.keys(THEMES).filter((id) => openThemes.includes(id)), themeId);
                 apply("theme", next);
                 playToySfx("boing");
                 render();
@@ -126,7 +167,7 @@ export function createWorldToysBar(rootEl, ctx) {
                 render();
             }, "weather"),
             makeBall(t("toy.prop"), () => toyPropIcon(propId), () => {
-                const next = nextId(Object.keys(PROPS), propId);
+                const next = nextId(Object.keys(PROPS).filter((id) => openProps.includes(id)), propId);
                 apply("prop", next);
                 playToySfx("propChime", next === "campfire" ? "campfire" : next === "lantern" ? "lantern" : next === "dino-egg" ? "egg" : "tree");
                 render();

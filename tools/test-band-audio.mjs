@@ -165,7 +165,7 @@ process.stdout.write("\n[4] BPM 邊界值夾緊\n");
 process.stdout.write("\n[5] 資料完整性回歸\n");
 {
     assert(DINOS.length === 24, "24 隻恐龍");
-    assert(getDefaultUnlockedIds().length === 6, "6 隻預設解鎖");
+    assert(getDefaultUnlockedIds().length === 3, "3 隻預設解鎖");
     assert(DINOS.every((d) => d.pattern.length === 16), "所有 pattern 長度為 16");
     const roles = new Set(DINOS.map((d) => d.role));
     assert(roles.size === 5, "覆蓋 5 種聲部");

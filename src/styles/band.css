@@ -738,6 +738,7 @@ body.bar-mode .band-dock__list::-webkit-scrollbar {
     box-shadow: 0 4px 0 rgba(45, 30, 21, 0.28), 0 8px 18px rgba(0, 0, 0, 0.18);
     cursor: pointer;
     touch-action: manipulation;
+    position: relative;
     transition: transform 120ms ease, box-shadow 160ms ease;
 }
 
@@ -789,6 +790,23 @@ body.bar-mode .band-dock__list::-webkit-scrollbar {
 }
 
 /* 指路閃金：金色粗外環 + 1.14× 彈跳（2500ms 後由 JS 移除） */
+.toy-ball--locked {
+    opacity: 0.5;
+    filter: saturate(0.4);
+}
+
+.toy-ball--locked::after {
+    content: "";
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px 3px 1px 1px;
+    background: #8c7a63;
+    box-shadow: 0 -5px 0 -2px #8c7a63 inset;
+}
+
 .toy-ball--beacon {
     outline: 6px solid var(--band-gold);
     outline-offset: 3px;
@@ -1045,6 +1063,42 @@ body.bar-mode .band-dock__list::-webkit-scrollbar {
     font-family: var(--band-font);
     font-size: 24px;
     white-space: nowrap;
+}
+
+.sticker-book__stamps {
+    display: flex;
+    gap: var(--band-s-2);
+}
+
+.sticker-stamp {
+    width: 34px;
+    height: 34px;
+    border-radius: var(--band-r-full);
+    border: 3px solid var(--band-ink);
+    background: #fff9ed;
+    font-family: var(--band-font);
+    font-size: 15px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+}
+
+.sticker-stamp--earned {
+    background: var(--band-gold, #ffd166);
+    box-shadow: 0 0 0 4px rgba(255, 209, 102, 0.35);
+}
+
+.sticker-stamp--locked {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.sticker-stamp:focus-visible {
+    outline: 4px solid var(--band-focus);
+    outline-offset: 2px;
 }
 
 .sticker-book__grid {

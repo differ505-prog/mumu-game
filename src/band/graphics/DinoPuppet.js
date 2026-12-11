@@ -36,6 +36,14 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         this.interactive = options?.interactive === true;
         this.mood = "idle";
         this.isDragging = false;
+        this.gazeX = 0;
+        this.gazeY = 0;
+        this.gazeInited = false;
+        this.lifted = false;
+        this.liftTween = null;
+        this.magicAura = false;
+        this.magicGfx = null;
+        this.magicTween = null;
 
         /** @type {any} */
         this.shadow = null;
@@ -137,8 +145,15 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         this.ringGfx.strokeEllipse(0, 44, 86, 24);
         this.ringGfx.setAlpha(0);
 
+        this.magicGfx = scene.add.graphics();
+        this.magicGfx.setAlpha(0);
+        this.magicGfx.lineStyle(4, 0xc084fc, 0.9);
+        this.magicGfx.strokeEllipse(0, 0, 84, 112);
+        this.magicGfx.lineStyle(2, 0xffd166, 0.8);
+        this.magicGfx.strokeEllipse(0, 0, 96, 124);
+
         // 組裝（全部相對座標）
-        this.add([this.shadow, this.spotGfx, this.glowGfx, this.bodyGfx, this.headGfx, this.eyeL, this.eyeR, this.eyeHighlights, this.cheekL, this.cheekR, this.instrumentGfx, this.hatGfx, this.hatTargetGfx, this.ringGfx]);
+        this.add([this.shadow, this.spotGfx, this.glowGfx, this.bodyGfx, this.headGfx, this.eyeL, this.eyeR, this.eyeHighlights, this.cheekL, this.cheekR, this.instrumentGfx, this.hatGfx, this.hatTargetGfx, this.ringGfx, this.magicGfx]);
 
         if (this.interactive) {
             this.setSize(72, 88);
@@ -669,6 +684,9 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
         this.spotlight = enabled === true;
         if (!this.active) return;
         if (this.spotlight) {
+            if (this.eyeL) this.eyeL.setScale(1, 0.12);
+            if (this.eyeR) this.eyeR.setScale(1, 0.12);
+            if (this.eyeHighlights) this.eyeHighlights.setAlpha(0);
             this.spotGfx.clear();
             this.spotGfx.fillStyle(0xffd166, 0.22);
             this.spotGfx.fillTriangle(-70, 120, 70, 120, 0, -80);
@@ -684,6 +702,9 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
                 ease: "Back.easeOut"
             });
         } else {
+            if (this.eyeL) this.eyeL.setScale(1, 1);
+            if (this.eyeR) this.eyeR.setScale(1, 1);
+            if (this.eyeHighlights) this.eyeHighlights.setAlpha(1);
             this.scene.tweens.add({
                 targets: this.spotGfx,
                 alpha: 0,
@@ -702,6 +723,66 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
                 ease: "Sine.easeOut"
             });
         }
+    }
+
+
+    /**
+     * 全場眼神追蹤：worldX/worldY 為 null 時回正。
+     * @param {number|null} worldX @param {number|null} worldY @returns {void}
+     */
+    setGazeTarget(worldX, worldY) {
+        if (!this.active || !this.eyeL || !this.eyeR || this.spotlight || this.mood === "sleeping") return;
+        if (worldX == null || worldY == null || !Number.isFinite(worldX) || !Number.isFinite(worldY)) {
+            this.gazeX = 0; this.gazeY = 0; this.gazeInited = true;
+        } else {
+            const dx = worldX - this.x; const dy = worldY - (this.y - 34);
+            const len = Math.hypot(dx, dy) || 1;
+            const reach = Math.min(3.5, len * 0.02);
+            this.gazeX = (dx / len) * reach; this.gazeY = (dy / len) * reach;
+            this.gazeInited = true;
+        }
+        this.eyeL.setPosition(-9 + this.gazeX, -34 + this.gazeY);
+        this.eyeR.setPosition(9 + this.gazeX, -34 + this.gazeY);
+        if (this.eyeHighlights) {
+            this.eyeHighlights.clear();
+            this.eyeHighlights.fillStyle(0xffffff, 0.85);
+            this.eyeHighlights.fillCircle(-10 + this.gazeX, -36 + this.gazeY, 1.8);
+            this.eyeHighlights.fillCircle(8 + this.gazeX, -36 + this.gazeY, 1.8);
+        }
+    }
+    /** 拎起/放下軟膠手感。playSfx 由外層以 toySfx 播放，此處僅形變。 */
+    setLifted(lifted) {
+        const on = lifted === true;
+        this.lifted = on;
+        if (!this.active) return;
+        if (this.liftTween) { this.liftTween.stop(); this.liftTween = null; }
+        if (on) {
+            this.liftTween = this.scene.tweens.add({ targets: this, scaleX: this.baseScale * 0.88, scaleY: this.baseScale * 1.15, angle: { from: -4, to: 4 }, duration: 420, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+        } else {
+            this.setAngle(0);
+            this.scene.tweens.add({ targets: this, scaleX: this.baseScale, scaleY: this.baseScale * 0.82, duration: 90, ease: "Quad.easeOut", yoyo: true, onComplete: () => { if (this.active) { this.scene.tweens.add({ targets: this, scaleX: this.baseScale * 1.18, scaleY: this.baseScale * 0.82, duration: 80, ease: "Quad.easeOut", yoyo: true, onComplete: () => { if (this.active) this.scene.tweens.add({ targets: this, scaleX: this.baseScale, scaleY: this.baseScale, duration: 420, ease: "Bounce.easeOut" }); } }); } } });
+        }
+    }
+    /** 8 小節魔法變聲彩虹外框。 */
+    setMagicAura(enabled) {
+        const on = enabled === true;
+        this.magicAura = on;
+        if (!this.active || !this.magicGfx) return;
+        if (this.magicTween) { this.magicTween.stop(); this.magicTween = null; }
+        if (!on) { this.magicGfx.setAlpha(0); return; }
+        this.magicGfx.setAlpha(1);
+        const colors = [0xff7b72, 0xffd166, 0x4ade80, 0x38bdf8, 0xc084fc];
+        let ci = 0;
+        const redraw = () => {
+            if (!this.active || !this.magicGfx) return;
+            const c = colors[ci % colors.length]; ci += 1;
+            this.magicGfx.clear();
+            this.magicGfx.lineStyle(4, c, 0.9); this.magicGfx.strokeEllipse(0, 0, 84, 112);
+            this.magicGfx.lineStyle(2, 0xfff3b0, 0.8); this.magicGfx.strokeEllipse(0, 0, 96, 124);
+        };
+        redraw();
+        this.magicTween = this.scene.time.addEvent({ delay: 280, loop: true, callback: redraw });
+        this.scene.tweens.add({ targets: this.magicGfx, alpha: { from: 1, to: 0.55 }, duration: 360, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
     }
 
     /**
@@ -756,6 +837,8 @@ export default class DinoPuppet extends Phaser.GameObjects.Container {
             this.blinkTimer.remove();
             this.blinkTimer = null;
         }
+        if (this.magicTween && this.magicTween.remove) { try { this.magicTween.remove(); } catch { /* 忽略 */ } }
+        if (this.liftTween) { try { this.liftTween.stop(); } catch { /* 忽略 */ } }
         for (const star of this.particles) {
             try {
                 star.destroy();

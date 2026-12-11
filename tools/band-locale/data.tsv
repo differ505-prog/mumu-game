@@ -42,9 +42,7 @@ dock.play	播放合奏	播放合奏	Play the band	演奏する
 dock.pause	暫停合奏	暂停合奏	Pause the band	演奏を一時停止
 dock.shuffle	隨機好聽合奏	随机好听合奏	Shuffle a lovely band	ランダムな合奏
 dock.clear	一鍵清場	一键清场	Clear the stage	ステージを空にする
-dock.share	分享合奏碼	分享合奏码	Share band code	合奏コードを共有
 dock.barMode	底部窄條模式	底部窄条模式	Desk bar mode	デスクトップバーモード
-dock.codex	恐龍圖鑑	恐龙图鉴	Dino codex	恐竜図鑑
 dock.env	環境設定	环境设置	Environment	環境設定
 dock.expand	展開樂手列	展开乐手列	Expand band	バンドを開く
 dock.collapse	收合樂手列	收合乐手列	Collapse band	バンドを閉じる
@@ -65,41 +63,14 @@ env.bpm	節拍速度	节拍速度	Tempo	テンポ
 env.bpmValue	{bpm} BPM	{bpm} BPM	{bpm} BPM	{bpm} BPM
 env.language	語言	语言	Language	言語
 env.close	關閉面板	关闭面板	Close panel	パネルを閉じる
-share.title	合奏分享碼	合奏分享码	Share your band	合奏コードを共有
-share.intro	複製這組密碼，好友匯入後會聽到一樣的合奏。	复制这组密码，好友导入后会听到一样的合奏。	Copy this code — friends can import the same band.	このコードをコピーすると、同じ合奏を再現できます。
-share.codeLabel	你的合奏碼	你的合奏码	Your band code	あなたの合奏コード
-share.importLabel	貼上好友的合奏碼	粘贴好友的合奏码	Paste a friend's code	友人の合奏コードを貼り付け
-share.import	匯入	导入	Import	インポート
-share.invalid	這組合奏碼看起來不太對，再檢查一次？	这组合奏码看起来不太对，再检查一次？	That code does not look right. Check it again?	この合奏コードは正しくありません。もう一度確認してください。
-share.success	匯入成功，樂隊已經上場！	导入成功，乐队已经上场！	Imported — the band is on stage!	インポート成功 — バンドが出演しました！
-pomo.title	專注番茄鐘	专注番茄钟	Focus timer	集中タイマー
-pomo.work	專注	专注	Focus	集中
-pomo.break	休息	休息	Break	休憩
-pomo.start	開始	开始	Start	開始
-pomo.pause	暫停	暂停	Pause	一時停止
-pomo.resume	繼續	继续	Resume	再開
-pomo.reset	重設	重设	Reset	リセット
-pomo.preset	快捷預設	快捷预设	Presets	プリセット
-pomo.quickTry	1 分鐘試玩	1 分钟试玩	1-minute trial	1分のお試し
-pomo.stardust	星塵	星尘	Stardust	スターダスト
-pomo.done	完成一次番茄鐘，+{amount} 星塵	完成一次番茄钟，+{amount} 星尘	Pomodoro done — +{amount} stardust	ポモドーロ完了 — スターダスト +{amount}
-pomo.idle	準備好就開始一段專注吧	准备好就开始一段专注吧	Ready when you are	準備ができたら始めましょう
-codex.title	星聲恐龍圖鑑	星声恐龙图鉴	Star-Song Dino Codex	星音恐竜図鑑
-codex.progress	收集進度 {current} / {total}	收集进度 {current} / {total}	Collection {current} / {total}	収集 {current} / {total}
-codex.solo	試聽獨奏	试听独奏	Solo	ソロ
-codex.sendToStage	一鍵上場	一键上场	Send to stage	ステージへ
-codex.rarity.common	普通	普通	Common	コモン
-codex.rarity.rare	稀有	稀有	Rare	レア
-codex.rarity.legendary	傳說	传说	Legendary	レジェンダリー
-codex.lockedTitle	尚未相遇的恐龍	尚未相遇的恐龙	Unmet dino	まだ出会っていない恐竜
 recipe.lureHint	食譜線索	食谱线索	Recipe clue	レシピの手がかり
 recipe.lureProgress	孵化進度 {percent}%	孵化进度 {percent}%	Hatching {percent}%	Incubating {percent}%
-recipe.boost	撒下星粉加速（花費 {cost} 星塵）	撒下星粉加速（花费 {cost} 星尘）	Dust it to hurry ({cost} stardust)	星粉を撒いて加速（スターダスト {cost}）
+recipe.boost	撒下星光加速（花費 {cost} 顆星星軟糖）	撒下星光加速（花费 {cost} 颗星星软糖）	Shake some starlight to hurry ({cost} star candies)	星の光をかけて加速（星キャンディ {cost} 個）
 recipe.hatched	{name} 加入合奏團了！	{name} 加入合奏团了！	{name} joined the band!	{name} がバンドに加わりました！
-recipe.noStardust	星塵不夠，先陪奏一會兒吧	星尘不够，先陪奏一会儿吧	Not enough stardust yet — play a little longer	スターダストが足りません。少し演奏しませんか
+recipe.noCandy	星星軟糖不夠，先陪奏一會兒吧	星星软糖不够，先陪奏一会儿吧	Not enough star candies yet — play a little longer	星キャンディが足りません。少し演奏しませんか
 starCatch.title	流星抓拍	流星抓拍	Star Catch	流星キャッチ
-starCatch.perfect	完美！+{amount} 星塵	完美！+{amount} 星尘	Perfect! +{amount} stardust	パーフェクト！スターダスト +{amount}
-starCatch.good	不錯！+{amount} 星塵	不错！+{amount} 星尘	Good! +{amount} stardust	いいね！スターダスト +{amount}
+starCatch.perfect	完美！+{amount} 星光	完美！+{amount} 星光	Perfect! +{amount} starlight	パーフェクト！星の光 +{amount}
+starCatch.good	不錯！+{amount} 星光	不错！+{amount} 星光	Good! +{amount} starlight	いいね！星の光 +{amount}
 starCatch.miss	沒抓到也沒關係，下次再來	没抓到也没关系，下次再来	Missed — no worries, next one!	見逃しても大丈夫。次は总能抓！
 starCatch.combo	連擊 ×{count}	连击 ×{count}	Combo ×{count}	コンボ ×{count}
 starCatch.call	召喚流星	召唤流星	Call a meteor	流星を呼ぶ
@@ -157,14 +128,6 @@ ach.first-note.title	第一個音符	第一个音符	First Note	最初の音
 ach.first-note.desc	讓木木敲出第一個音符。	让木木敲出第一个音符。	Got Mumu to tap the very first note.	ムムに最初の音を鳴らした。
 ach.full-band.title	全員到齊	全员到齐	Full House	全員集合
 ach.full-band.desc	同時讓 6 位樂手上場。	同时让 6 位乐手上场。	Put six band members on stage at once.	6人のバンドメンバーを同時にステージへ。
-ach.solo.title	獨奏者	独奏者	Soloist	ソロリスト
-ach.solo.desc	試聽一隻恐龍的獨奏。	试听一只恐龙的独奏。	Listened to a solo.	ソ차를一曲聴いた。
-ach.thousand-stardust.title	千顆星塵	千颗星尘	Thousand Stardust	千のスターダスト
-ach.thousand-stardust.desc	累積 1000 顆星塵。	累积 1000 颗星尘。	Collected 1000 stardust.	スターダストを1000個あつめた。
-ach.ten-pomodoros.title	專心十次	专心十次	Ten Pomodoros	集中10回
-ach.ten-pomodoros.desc	完成 10 次番茄鐘專注。	完成 10 次番茄钟专注。	Finished ten focus sessions.	集中セッションを10回完了した。
-ach.hour-focus.title	一小時的星空	一小时的星空	Hour of Sky	星空の一時間
-ach.hour-focus.desc	累積 60 分鐘專注時間。	累积 60 分钟专注时间。	Focused for a full hour.	60分の集中を積み上げた。
 ach.combo-10.title	連擊十連	连击十连	Ten Combo	10コンボ
 ach.combo-10.desc	流星抓拍達成 10 次連擊。	流星抓拍达成 10 次连击。	Hit a 10-hit meteor combo.	流星キャッチで10コンボ达成。
 ach.perfect-10.title	完美十連	完美十连	Ten Perfects	パーフェクト10回
@@ -175,14 +138,6 @@ ach.weather-watcher.title	天氣觀察家	天气观察家	Weather Watcher	天気
 ach.weather-watcher.desc	經歷全部 3 種天氣。	经历全部 3 种天气。	Experienced all three weather types.	すべての天気を体験した。
 ach.prop-keeper.title	營地主人	营地主人	Camp Keeper	キャンプの主
 ach.prop-keeper.desc	用過全部 4 種營地道具。	用过全部 4 种营地道具。	Used all four camp props.	すべてのキャンプ道具を使った。
-ach.half-codex.title	半本圖鑑	半本图鉴	Half Codex	図鑑の半分
-ach.half-codex.desc	解鎖 12 隻星聲恐龍。	解锁 12 只星声恐龙。	Unlocked twelve dinos.	12体の恐竜を解放した。
-ach.full-codex.title	完整圖鑑	完整图鉴	Full Codex	完全図鑑
-ach.full-codex.desc	集滿全部 24 隻星聲恐龍。	集满全部 24 只星声恐龙。	Collected all twenty-four dinos.	24体すべての恐竜を集めた。
-ach.share-first.title	第一份合奏碼	第一份合奏码	First Encore	初エンサンブル
-ach.share-first.desc	產生你的第一組合奏分享碼。	产生你的第一组合奏分享码。	Created your first band code.	初の合奏コードを生成した。
-ach.import-first.title	匯入好友合奏	导入好友合奏	Encore Guest	エンサンブルゲスト
-ach.import-first.desc	成功匯入一組好友的合奏碼。	成功导入一组好友的合奏码。	Imported a friend's band code.	友人の合奏コードをインポートした。
 ach.codex-3.title	新朋友	新朋友	New Friend	新しい仲間
 ach.codex-3.desc	解鎖 3 隻新恐龍。	解锁 3 只新恐龙。	Unlocked three new dinos.	新しい恐竜を3体解放した。
 ach.codex-10.title	小小收藏家	小小收藏家	Little Collector	小さなコレクター
@@ -191,10 +146,6 @@ ach.rare-hatch.title	稀有誕生	稀有诞生	Rare Hatch	レアハッチ
 ach.rare-hatch.desc	孵化出一隻稀有恐龍。	孵化出一只稀有恐龙。	Hatched a rare dino.	レアな恐竜を孵化した。
 ach.legendary-hatch.title	傳說誕生	传说诞生	Legendary Hatch	レジェンダリーハッチ
 ach.legendary-hatch.desc	孵化出一隻傳說恐龍。	孵化出一只传说恐龙。	Hatched a legendary dino.	レジェンダリーの恐竜を孵化した。
-ach.egg-builder.title	食譜研究者	食谱研究者	Recipe Scholar	レシピ研究者
-ach.egg-builder.desc	累計完成 10 次孵化。	累计完成 10 次孵化。	Completed ten hatches.	10回孵化させた。
-ach.tempo-mix.title	節拍收藏家	节拍收藏家	Tempo Collector	テンポコレクター
-ach.tempo-mix.desc	調整過 5 種以上的節拍速度。	调整过 5 种以上的节拍速度。	Tried five or more tempos.	5種類以上のテンポを試した。
 ach.night-owl.title	夜貓合奏	夜猫合奏	Night Owl	夜猫アンサンブル
 ach.night-owl.desc	在深夜持續合奏 30 分鐘。	在深夜持续合奏 30 分钟。	Played for thirty minutes late at night.	深夜に30分間演奏した。
 ach.shuffle-master.title	隨機達人	随机达人	Shuffle Master	シャッフルマスター
@@ -205,18 +156,6 @@ ach.aurora-listener.title	極光聆聽者	极光聆听者	Aurora Listener	オー
 ach.aurora-listener.desc	在極光下合奏 10 分鐘。	在极光下合奏 10 分钟。	Played ten minutes under the aurora.	オーロラの下で10分演奏した。
 ach.egg-watcher.title	孵蛋人	孵蛋人	Egg Watcher	卵見守り
 ach.egg-watcher.desc	看著恐龍蛋孵化 5 次。	看着恐龙蛋孵化 5 次。	Watched five eggs hatch.	卵の孵化を5回見守った。
-ach.codex-18.title	收藏狂熱	收藏狂热	Collector Fever	コレクション熱
-ach.codex-18.desc	解鎖 18 隻星聲恐龍。	解锁 18 只星声恐龙。	Unlocked eighteen dinos.	18体の恐竜を解放した。
-ach.codex-21.title	幾近完整	几近完整	Almost Complete	ほぼ完成
-ach.codex-21.desc	解鎖 21 隻星聲恐龍。	解锁 21 只星声恐龙。	Unlocked twenty-one dinos.	21体の恐竜を解放した。
-ach.codex-24.title	星空收藏家	星空收藏家	Star Collector	星空コレクター
-ach.codex-24.desc	解鎖 24 隻星聲恐龍。	解锁 24 只星声恐龙。	Unlocked all twenty-four dinos.	24体すべての恐竜を解放した。
-ach.pomo-50.title	專心達人	专心达人	Focus Master	集中マスター
-ach.pomo-50.desc	完成 50 次番茄鐘。	完成 50 次番茄钟。	Completed fifty focus sessions.	集中セッションを50回完了した。
-ach.stardust-5000.title	星塵海	星尘海	Stardust Sea	スターダストの海
-ach.stardust-5000.desc	累積 5000 顆星塵。	累积 5000 颗星尘。	Collected 5000 stardust.	スターダストを5000個あつめた。
-ach.combo-25.title	流星雨之手	流星雨之手	Rain of Hands	流星雨の手
-ach.combo-25.desc	流星抓拍達成 25 次連擊。	流星抓拍达成 25 次连击。	Hit a 25-hit meteor combo.	流星キャッチで25コンボ達成。
 ach.encore.title	安可曲	安可曲	Encore	アンコール
 ach.encore.desc	同一組樂手連續合奏 3 小節以上。	同一组乐手连续合奏 3 小节以上。	Kept one band playing for three full bars.	同じバンドで3小節以上続けて演奏した。
 toast.achievementUnlocked	成就解鎖	成就解锁	Achievement unlocked	実績解除
@@ -230,10 +169,6 @@ demo.wishlistCta	立即加入 Steam 願望清單	立即加入 Steam 愿望清单
 demo.wishlistUrl	願望清單頁面	愿望清单页面	Wishlist page	ウィッシュリストページ
 demo.dinoLimit	示範版最多可解鎖 {max} 隻恐龍	示范版最多可解锁 {max} 只恐龙	The demo unlocks up to {max} dinos	デモ版は最大 {max} 体まで解放できます
 dock.starCatch	流星抓拍	流星抓拍	Star Catch	流星キャッチ
-pomo.minUnit	分	分	min	分
-pomo.boostBtn	撒星粉加速（-60 星塵）	撒星粉加速（-60 星尘）	Sprinkle Stardust (-60)	星くずで加速（-60）
-pomo.boostDone	已為恐龍蛋加速 30 秒！	已为恐龙蛋加速 30 秒！	Egg hatching boosted by 30s!	たまごのふかを30秒加速！
-pomo.boostFail	星塵不足（需 60 星塵）	星尘不足（需 60 星尘）	Need 60 stardust	スターダストが60必要です
 starCatch.hint	流星進圈時按 Space 或點擊畫面抓星！	流星进圈时按 Space 或点击画面抓星！	Press Space or tap when stars hit the ring!	星がリングに入ったらSpaceかタップ！
 hat.crown	皇冠	皇冠	Crown	王冠
 hat.party	派對帽	派对帽	Party Hat	パーティ帽
@@ -264,3 +199,27 @@ parent.privacy	隱私權政策	隐私权政策	Privacy Policy	プライバシー
 parent.terms	服務條款	服务条款	Terms of Service	利用規約
 parent.version	版本 {version}	版本 {version}	Version {version}	バージョン {version}
 sticker.progress	貼紙進度	贴纸进度	Sticker progress	シールの進み具合
+sticker.sendToStage	帶上舞台	带上舞台	Bring to stage	ステージへ
+ach.first-dong.title	第一次咚咚響	第一次咚咚响	First Dong	はじめてのドンドン
+ach.first-dong.desc	敲出第一聲音樂。	敲出第一声音乐。	Made the first musical sound.	はじめて音を鳴らした。
+ach.little-spotlight.title	小小聚光燈	小小聚光灯	Little Spotlight	ちいさなスポットライト
+ach.little-spotlight.desc	站上中央金色星星獨奏。	站上中央金色星星独奏。	Played solo on the golden star.	金色の星でソロ演奏した。
+ach.campfire-jam-6.title	營火小派對	营火小派对	Campfire Jam	たき火パーティー
+ach.campfire-jam-6.desc	集滿 6 隻恐龍朋友。	集满 6 只恐龙朋友。	Collected 6 dinosaur friends.	恐竜のお友だちを6匹集めた。
+ach.aurora-float-12.title	極光漂浮秀	极光漂浮秀	Aurora Float	オーロラフロート
+ach.aurora-float-12.desc	集滿 12 隻恐龍朋友。	集满 12 只恐龙朋友。	Collected 12 dinosaur friends.	恐竜のお友だちを12匹集めた。
+ach.spotlight-relay-18.title	聚光燈接力	聚光灯接力	Spotlight Relay	スポットライトリレー
+ach.spotlight-relay-18.desc	集滿 18 隻恐龍朋友。	集满 18 只恐龙朋友。	Collected 18 dinosaur friends.	恐竜のお友だちを18匹集めた。
+ach.aurora-chorus-24.title	星光大合唱	星光大合唱	Starlight Chorus	星空の大合唱
+ach.aurora-chorus-24.desc	集滿 24 隻恐龍朋友。	集满 24 只恐龙朋友。	Collected all 24 dinosaur friends.	恐竜のお友だちを24匹ぜんぶ集めた。
+ach.first-candy.title	第一顆星星軟糖	第一颗星星软糖	First Star Candy	はじめての星キャンディ
+ach.first-candy.desc	餵恐龍蛋吃一顆軟糖。	喂恐龙蛋吃一颗软糖。	Fed an egg a star candy.	タマゴに星キャンディをあげた。
+ach.star-patissier-10.title	星星點心師	星星点心师	Star Patissier	星キャンディ・パティシエ
+ach.star-patissier-10.desc	餵出 10 顆星星軟糖。	喂出 10 颗星星软糖。	Fed 10 star candies.	星キャンディを10個あげた。
+ach.magic-eight.title	魔法變聲八小節	魔法变声八小节	Magic Voice Eight Bars	魔法の声8小節
+ach.magic-eight.desc	聽恐龍唱完整 8 小節魔法變聲。	听恐龙唱完整 8 小节魔法变声。	Heard a full 8-bar magic voice.	8小節の魔法の声を最後まで聴いた。
+ach.first-hat.title	第一頂帽子	第一顶帽子	First Hat	はじめての帽子
+ach.first-hat.desc	幫恐龍換上一頂帽子。	帮恐龙换上一顶帽子。	Put a hat on a dinosaur.	恐竜に帽子をかぶせた。
+ach.hat-stylist-6.title	小小造型師	小小造型师	Little Stylist	ちいさなスタイリスト
+ach.hat-stylist-6.desc	換過 6 次帽子造型。	换过 6 次帽子造型。	Styled hats 6 times.	帽子を6回スタイリングした。
+sticker.milestone	派對里程碑	派对里程碑	Party milestone	パーティのきろく

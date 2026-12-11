@@ -273,6 +273,17 @@ function createBandApp() {
     };
 
     /**
+     * 從貼紙冊重看已解鎖的派對安可秀。
+     * @param {number} count 6 / 12 / 18 / 24
+     * @returns {void}
+     */
+    app.replayMilestone = (count) => {
+        const stage = app.getStage();
+        if (!stage || typeof stage.replayMilestone !== "function") return;
+        stage.replayMilestone(count);
+    };
+
+    /**
      * 切換語系（僅影響家長專區與 aria-label）。
      * @param {string} locale
      * @returns {void}
@@ -411,6 +422,9 @@ function bootstrap() {
     // 首次互動解鎖音訊並立即開奏（4 歲小孩一碰畫面就有音樂！延遲重繪托盤避免 pointerdown 吞掉首次 click）
     const unlockOnce = () => {
         app.mixer.unlock().catch(() => {});
+        // Cold Open 正在播 → 先解鎖音訊但不開奏，等 onDone 再啟動合奏，避免兩段配樂撞車
+        const stage = typeof app.getStage === "function" ? app.getStage() : null;
+        if (stage && stage.coldOpen) return;
         if (!app.mixer.isPlaying()) {
             app.mixer.start();
             setTimeout(() => {

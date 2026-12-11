@@ -12,6 +12,8 @@
  */
 
 import { DINOS } from "../data/dinos.js";
+import { classifyDrama } from "../systems/recipe-lure.js";
+import { MILESTONE_COUNTS } from "../scenes/MilestoneDirector.js";
 import { THEMES, WEATHERS, PROPS, ROLE_COLORS } from "../data/config.js";
 import { t } from "../i18n/i18n.js";
 import { hexToCss, toyDinoIcon, toyWorldIcon, toyWeatherIcon, toyPropIcon, toyRoleIcon } from "./toy-icons.js";
@@ -93,6 +95,12 @@ export function createStickerBookModal(rootEl, ctx) {
         if (recipe.prop && PROPS[recipe.prop]) badges.push(toyPropIcon(recipe.prop));
         const roles = Array.isArray(recipe.requiredRoles) ? recipe.requiredRoles : [];
         for (const role of roles.slice(0, 1)) badges.push(toyRoleIcon(role));
+        // 4 種戲劇類型線索：冷／睡／害羞／嘴饞
+        const drama = classifyDrama(dino);
+        if (drama === "cold" && PROPS[recipe.prop] === undefined) badges.push(toyPropIcon("campfire"));
+        if (drama === "sleepy") badges.push(toyRoleIcon(dino.role));
+        if (drama === "shy" && recipe.weather && WEATHERS[recipe.weather]) badges.push(toyWeatherIcon(recipe.weather));
+        if (drama === "hungry") badges.push('<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path d="M24 8l4.2 8.9 9.8 1.3-7.1 6.7 1.8 9.7L24 30l-8.7 4.6 1.8-9.7-7.1-6.7 9.8-1.3z" fill="#ffd166" stroke="#2d1e15" stroke-width="2.5" stroke-linejoin="round"/></svg>');
         if (badges.length === 0) badges.push(toyRoleIcon(dino.role));
         for (const svg of badges.slice(0, 3)) {
             const badge = document.createElement("span");
@@ -130,7 +138,7 @@ export function createStickerBookModal(rootEl, ctx) {
         send.className = "sticker-card__send";
         send.setAttribute("role", "button");
         send.setAttribute("tabindex", "0");
-        send.setAttribute("aria-label", t("codex.sendToStage"));
+        send.setAttribute("aria-label", t("sticker.sendToStage"));
         send.innerHTML = SEND_SVG;
         const sendDino = (event) => {
             event.stopPropagation();
@@ -201,6 +209,13 @@ export function createStickerBookModal(rootEl, ctx) {
             }
         }
         if (countEl) countEl.textContent = count + " / " + DINOS.length;
+        const seen = ctx && ctx.save && Array.isArray(ctx.save.milestonesSeen) ? ctx.save.milestonesSeen : [];
+        const stampEls = overlay ? overlay.querySelectorAll(".sticker-stamp") : [];
+        for (const el of stampEls) {
+            const n = Number(el.dataset.count);
+            el.classList.toggle("sticker-stamp--earned", seen.includes(n));
+            el.classList.toggle("sticker-stamp--locked", !seen.includes(n));
+        }
         if (fillEl) fillEl.style.width = Math.round((count / DINOS.length) * 100) + "%";
     }
 
@@ -285,6 +300,31 @@ export function createStickerBookModal(rootEl, ctx) {
     countEl.className = "sticker-book__count";
 
     progress.append(star, bar, countEl);
+
+    // 里程碑圖章（6/12/18/24 星星）：已解鎖可點擊重看派對安可秀
+    const stamps = document.createElement("div");
+    stamps.className = "sticker-book__stamps";
+    for (const count of MILESTONE_COUNTS) {
+        const stamp = document.createElement("button");
+        stamp.type = "button";
+        stamp.className = "sticker-stamp";
+        stamp.setAttribute("aria-label", t("sticker.milestone"));
+        stamp.dataset.count = String(count);
+        stamp.innerHTML = "<span>" + count + "</span>";
+        stamp.addEventListener("click", () => {
+            const save = ctx && ctx.save ? ctx.save : {};
+            const seen = Array.isArray(save.milestonesSeen) ? save.milestonesSeen : [];
+            if (!seen.includes(count)) {
+                playToySfx("boing");
+                return;
+            }
+            playToySfx("hatPop");
+            if (ctx && typeof ctx.replayMilestone === "function") ctx.replayMilestone(count);
+            close();
+        });
+        stamps.append(stamp);
+    }
+    progress.append(stamps);
 
     grid = document.createElement("div");
     grid.className = "sticker-book__grid";

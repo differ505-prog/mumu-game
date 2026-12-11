@@ -2,13 +2,13 @@
  * 離線優先 Service Worker。
  *
  * - install：逐一快取 PRECACHE（單檔失敗不致整批失敗）
- * - activate：清除非 mumu-toybox-v3 快取
+ * - activate：清除非目前版本快取
  * - fetch：導覽請求 network-first（失敗回退 ./index.html）；
  *   樣式／腳本（.css／.js）network-first（失敗回退快取）；
  *   其餘資源 cache-first 並背景更新
  */
 
-const CACHE_NAME = "mumu-toybox-v3";
+const CACHE_NAME = "mumu-toybox-v4";
 
 /** 預快取清單（Step 129：與磁碟實際檔案完全一致）。 */
 const PRECACHE = [
@@ -44,18 +44,15 @@ const PRECACHE = [
     "./src/band/main.js",
     "./src/band/scenes/BootBandScene.js",
     "./src/band/scenes/StageScene.js",
+    "./src/band/scenes/IntroDirector.js",
+    "./src/band/scenes/MilestoneDirector.js",
     "./src/band/state/save-manager.js",
     "./src/band/systems/StarCatchMiniGame.js",
-    "./src/band/systems/focus-timer.js",
     "./src/band/systems/gamepad-cursor.js",
     "./src/band/systems/gameplay-wiring.js",
     "./src/band/systems/recipe-lure.js",
     "./src/band/ui/AchievementToast.js",
-    "./src/band/ui/BandDock.js",
-    "./src/band/ui/CodexModal.js",
-    "./src/band/ui/EnvironmentPanel.js",
     "./src/band/ui/ParentGate.js",
-    "./src/band/ui/PomodoroWidget.js",
     "./src/band/ui/StickerBookModal.js",
     "./src/band/ui/ToyDock.js",
     "./src/band/ui/WorldToysBar.js",

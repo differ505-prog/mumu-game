@@ -304,6 +304,26 @@ export function createInstrumentSampler(audioCtx) {
         await Promise.all(jobs);
     }
 
+
+    /** 魔法變聲：太空合成器/水晶泛音合成（8 小節，由 mixer 控制開關）。 */
+    function synthMagic(note, time, velocity, duration) {
+        if (!audioCtx || !musicGain) return;
+        try {
+            const freq = freqOf(note);
+            const type = Math.random() < 0.5 ? "sawtooth" : "triangle";
+            for (const [mult, peak] of [[1, 0.14], [2, 0.07], [3, 0.035]]) {
+                const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain(); const filter = audioCtx.createBiquadFilter();
+                osc.type = type; osc.frequency.value = freq * mult;
+                filter.type = "bandpass"; filter.frequency.value = Math.min(5200, freq * mult * 2); filter.Q.value = 2.2;
+                gain.gain.setValueAtTime(0.0001, time);
+                gain.gain.exponentialRampToValueAtTime(peak * velocity, time + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, time + duration * 1.15);
+                osc.connect(filter); filter.connect(gain); gain.connect(musicGain);
+                osc.start(time); osc.stop(time + duration * 1.2 + 0.03);
+            }
+        } catch { /* 靜默降級 */ }
+    }
+
     /**
      * 觸發一個音符。
      *
@@ -311,9 +331,11 @@ export function createInstrumentSampler(audioCtx) {
      * @param {string} note 音符或打擊音
      * @param {number} [time] 排程時間（AudioContext 時間軸）
      * @param {number} [velocity] 力度 0–1
+     * @param {{ magic?: boolean }} [opts] 額外選項（魔法變聲）
      * @returns {void}
      */
-    function trigger(instrument, note, time, velocity) {
+    function trigger(instrument, note, time, velocity, opts) {
+        const magic = Boolean(opts && opts.magic);
         if (destroyed) return;
         const v = typeof velocity === "number" ? Math.min(1, Math.max(0.05, velocity)) : 0.8;
         if (!audioCtx) return;
@@ -321,6 +343,7 @@ export function createInstrumentSampler(audioCtx) {
         const isPerc = note === "kick" || note === "snare" || note === "hat";
         const duration = isPerc ? 0.22 : instrument === "soft-bass" ? 0.5 : 0.75;
 
+        if (magic && !isPerc) { synthMagic(note, at, v, duration * 1.3); return; }
         if (isPerc || instrument === "soft-bass") {
             synthPercussion(note, at, v, duration);
             return;

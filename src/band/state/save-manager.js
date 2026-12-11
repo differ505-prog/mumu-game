@@ -1,8 +1,7 @@
 /**
- * 木木的桌角恐龍合奏團 — 存檔管理器與合奏分享碼編解碼器。
+ * 木木恐龍玩具音樂屋 — 兒童向存檔管理器。
  *
  * - `loadSave` 對壞損 JSON / 缺欄位一律安全合併預設值，**絕不拋錯**。
- * - `encodeBandCode` / `decodeBandCode` 採嚴格格式驗證，無效回傳 `null`。
  */
 
 import { BPM_DEFAULT, STAGE_SLOTS, THEMES, WEATHERS, PROPS, clampBpm } from "../data/config.js";
@@ -12,10 +11,7 @@ import { HATS } from "../data/hats.js";
 /** 存檔鍵名（localStorage）。 */
 export const STORAGE_KEY = "mumu_band_save_v1";
 
-/** 分享碼前綴。 */
-const CODE_PREFIX = "MUMU1-";
-
-/** 分享碼允許的生態 id。 */
+/** 生態 id 白名單。 */
 const VALID_THEMES = Object.keys(THEMES);
 /** 分享碼允許的天氣 id。 */
 const VALID_WEATHERS = Object.keys(WEATHERS);
@@ -40,9 +36,10 @@ export function createDefaultSave() {
         bpm: BPM_DEFAULT,
         slots: new Array(STAGE_SLOTS).fill(null),
         unlockedDinos: getDefaultUnlockedIds(),
-        stardust: 0,
-        focusMinutes: 0,
-        pomodorosDone: 0,
+        introSeen: false,
+        candiesFed: 0,
+        milestonesSeen: [],
+        unlockedThemes: ["snow-night"],
         starCatchBestCombo: 0,
         achievements: [],
         volumes: { master: 0.8, music: 0.85, fire: 0.5, snow: 0.4, rain: 0.35 },
@@ -140,9 +137,13 @@ function sanitizeSave(raw) {
         bpm: clampBpm(raw.bpm === undefined ? base.bpm : raw.bpm),
         slots,
         unlockedDinos: Array.from(unlocked),
-        stardust: clampInt(raw.stardust, 0, 9999999, base.stardust),
-        focusMinutes: clampInt(raw.focusMinutes, 0, 999999, base.focusMinutes),
-        pomodorosDone: clampInt(raw.pomodorosDone, 0, 99999, base.pomodorosDone),
+        introSeen: raw.introSeen === true,
+        candiesFed: clampInt(raw.candiesFed, 0, 999999, base.candiesFed),
+        milestonesSeen: [6, 12, 18, 24].filter((n) => Array.isArray(raw.milestonesSeen) && raw.milestonesSeen.includes(n)),
+        unlockedThemes: (() => {
+            const valid = Array.isArray(raw.unlockedThemes) ? raw.unlockedThemes.filter((x) => VALID_THEMES.includes(x)) : [];
+            return VALID_THEMES.filter((x) => x === "snow-night" || valid.includes(x));
+        })(),
         starCatchBestCombo: clampInt(raw.starCatchBestCombo, 0, 9999, base.starCatchBestCombo),
         achievements,
         volumes: {
@@ -193,62 +194,4 @@ export function writeSave(state, storage) {
         }
     }
     return clean;
-}
-
-/**
- * 將分享碼 payload 編碼為可攜 JSON 字串。
- * @param {{ theme: string, weather: string, prop: string, bpm: number, slots: (string|null)[] }} snapshot
- * @returns {string}
- */
-export function encodeBandCode(snapshot) {
-    const theme = VALID_THEMES.includes(snapshot?.theme) ? snapshot.theme : "snow-night";
-    const weather = VALID_WEATHERS.includes(snapshot?.weather) ? snapshot.weather : "snow";
-    const prop = VALID_PROPS.includes(snapshot?.prop) ? snapshot.prop : "campfire";
-    const bpm = clampBpm(snapshot?.bpm);
-    const slots = new Array(STAGE_SLOTS).fill(null);
-    if (Array.isArray(snapshot?.slots)) {
-        for (let i = 0; i < STAGE_SLOTS; i++) {
-            const id = snapshot.slots[i];
-            slots[i] = typeof id === "string" && VALID_DINO_IDS.has(id) ? id : null;
-        }
-    }
-    const json = JSON.stringify({ t: theme, w: weather, p: prop, b: bpm, s: slots });
-    // UTF-8 → base64 → URL-safe
-    const bytes = new TextEncoder().encode(json);
-    let binary = "";
-    for (const byte of bytes) binary += String.fromCharCode(byte);
-    const b64 = typeof btoa === "function" ? btoa(binary) : Buffer.from(bytes).toString("base64");
-    return CODE_PREFIX + b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-/**
- * 解碼合奏分享碼；格式或內容非法時回傳 `null`。
- * @param {string} code
- * @returns {{ theme: string, weather: string, prop: string, bpm: number, slots: (string|null)[] }|null}
- */
-export function decodeBandCode(code) {
-    if (typeof code !== "string") return null;
-    const trimmed = code.trim();
-    if (!trimmed.startsWith(CODE_PREFIX)) return null;
-    const body = trimmed.slice(CODE_PREFIX.length).replace(/-/g, "+").replace(/_/g, "/");
-    if (!body || !/^[A-Za-z0-9+/=]+$/.test(body)) return null;
-    try {
-        const padded = body + "=".repeat((4 - (body.length % 4)) % 4);
-        const binary = typeof atob === "function" ? atob(padded) : Buffer.from(padded, "base64").toString("binary");
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-        const json = new TextDecoder().decode(bytes);
-        const obj = JSON.parse(json);
-        if (!obj || typeof obj !== "object") return null;
-        if (!VALID_THEMES.includes(obj.t)) return null;
-        if (!VALID_WEATHERS.includes(obj.w)) return null;
-        if (!VALID_PROPS.includes(obj.p)) return null;
-        const bpm = Number(obj.b);
-        if (!Number.isFinite(bpm)) return null;
-        if (!Array.isArray(obj.s) || obj.s.length !== STAGE_SLOTS) return null;
-        const slots = obj.s.map((id) => (typeof id === "string" && VALID_DINO_IDS.has(id) ? id : null));
-        return { theme: obj.t, weather: obj.w, prop: obj.p, bpm: clampBpm(bpm), slots };
-    } catch {
-        return null;
-    }
 }

@@ -49,6 +49,8 @@ export function createBandMixer(options) {
     const barListeners = [];
 
     let soloIndex = -1;
+    const magicBarsLeft = new Array(STAGE_SLOTS).fill(0);
+    let barsElapsed = 0;
     let unlocked = false;
 
     /**
@@ -88,7 +90,17 @@ export function createBandMixer(options) {
             const velocity = spotlightLive
                 ? Math.min(1, BASE_VELOCITY * (i === SPOTLIGHT_SLOT_INDEX ? SOLO_GAIN : SIDE_SOFTEN))
                 : BASE_VELOCITY;
-            sampler.trigger(dino.instrument, note, info.time, velocity);
+            const isSpotlight = i === SPOTLIGHT_SLOT_INDEX && spotlightLive;
+            const isMagic = magicBarsLeft[i] > 0;
+            sampler.trigger(dino.instrument, note, info.time, velocity, { magic: isMagic });
+            // 聚光燈人來瘋：偶數空拍補五聲音階裝飾音（16分/8分變奏），不改 dinos 原資料
+            if (isSpotlight && !isMagic && info.step % 2 === 0) {
+                const stepDur = typeof info.duration === "number" && info.duration > 0 ? info.duration : 0.33;
+                const scale = ["C5", "D5", "E5", "G5", "A5", "C6"];
+                const baseIdx = Math.max(0, scale.indexOf(String(note).replace(/\d/, "5").replace("C6", "C6")));
+                const orn = scale[Math.min(scale.length - 1, Math.max(0, (baseIdx >= 0 ? baseIdx : 2) + 1))];
+                try { sampler.trigger(dino.instrument, orn, info.time + stepDur / 2, Math.min(1, velocity * 0.72), {}); } catch { /* 忽略 */ }
+            }
             for (const cb of noteVisualListeners) {
                 try {
                     cb({ slotIndex: i, dinoId: dino.id, note, step: info.step, time: info.time, role: dino.role });
@@ -105,6 +117,8 @@ export function createBandMixer(options) {
      * @returns {void}
      */
     function onBar(info) {
+        barsElapsed += 1;
+        for (let i = 0; i < magicBarsLeft.length; i++) if (magicBarsLeft[i] > 0) magicBarsLeft[i] -= 1;
         for (const slot of slots) {
             if (slot.status === "queued") slot.status = "active";
         }
@@ -282,10 +296,29 @@ export function createBandMixer(options) {
             return picked.map((_, i) => i);
         },
         /**
-         * 取得槽位狀態快照。
-         * @returns {any[]}
+         * 讓指定槽位進入魔法變聲期（預設 8 小節）。
+         * @param {number} slotIndex
+         * @param {number} [bars]
+         * @returns {boolean}
          */
-        getSlotsState: () => slots.map((s) => ({ ...s })),
+        setMagicSlot: (slotIndex, bars) => {
+            if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= STAGE_SLOTS) return false;
+            const n = Number(bars); magicBarsLeft[slotIndex] = Number.isFinite(n) && n > 0 ? Math.ceil(n) : 8;
+            return true;
+        },
+        /**
+         * 開關指定槽位的魔法變聲彩虹外框。
+         * @param {number} slotIndex
+         * @param {boolean} enabled
+         * @returns {boolean}
+         */
+        setMagicAura: (slotIndex, enabled) => {
+            if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= STAGE_SLOTS) return false;
+            magicBarsLeft[slotIndex] = enabled === true ? 8 : 0; return true;
+        },
+        getMagicBarsLeft: (slotIndex) => magicBarsLeft[slotIndex] || 0,
+        getBarsElapsed: () => barsElapsed,
+        getSlotsState: () => slots.map((s, i) => ({ ...s, magicBarsLeft: magicBarsLeft[i] || 0 })),
         /** @returns {any} */
         getAmbience: () => ambience,
         /**

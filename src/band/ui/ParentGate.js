@@ -268,9 +268,12 @@ export function createParentGate(rootEl, ctx) {
         if (ctx && typeof ctx.resetProgress === "function") {
             ctx.resetProgress();
         } else if (ctx && ctx.save) {
-            if (Array.isArray(ctx.save.unlockedDinos)) ctx.save.unlockedDinos = ctx.save.unlockedDinos.slice(0, 6);
+            if (Array.isArray(ctx.save.unlockedDinos)) ctx.save.unlockedDinos = ctx.save.unlockedDinos.slice(0, 3);
             ctx.save.slots = new Array(6).fill(null);
-            ctx.save.stardust = 0;
+            ctx.save.introSeen = false;
+            ctx.save.milestonesSeen = [];
+            ctx.save.unlockedThemes = ["snow-night"];
+            ctx.save.candiesFed = 0;
             if (ctx.save.dinoHats) ctx.save.dinoHats = {};
             if (typeof ctx.persist === "function") ctx.persist();
         }

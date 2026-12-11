@@ -19,6 +19,7 @@ export function createGameplayWiring(app) {
     let stage = null;
     let starCatch = null;
     let lastFrame = 0;
+    let lastBeaconAt = 0;
     let attachAttempts = 0;
     /** @type {any} */
     let attachTimer = 0;
@@ -79,7 +80,6 @@ export function createGameplayWiring(app) {
         }
         if (app.toySfx && typeof app.toySfx.hatchFanfare === "function") app.toySfx.hatchFanfare();
         if (app.dock && typeof app.dock.render === "function") app.dock.render();
-        if (app.codex && typeof app.codex.render === "function") app.codex.render();
         if (app.stickerBook && typeof app.stickerBook.render === "function") app.stickerBook.render();
     }
 
@@ -107,13 +107,12 @@ export function createGameplayWiring(app) {
     function onStarReward(result) {
         if (!result) return;
         if (app.save) {
-            app.save.stardust = (app.save.stardust || 0) + result.reward;
             if (result.combo > (app.save.starCatchBestCombo || 0)) {
                 app.save.starCatchBestCombo = result.combo;
             }
             if (typeof app.persist === "function") app.persist();
         }
-        lure.boostProgress(result.hatchBoost);
+        if (stage && typeof stage.dropCandy === "function") stage.dropCandy();
         if (app.tracker) {
             if (result.rating === "perfect") app.tracker.add("perfectHits", 1);
             if (result.combo > 0) app.tracker.set("bestCombo", result.combo);
@@ -222,6 +221,14 @@ export function createGameplayWiring(app) {
             if (typeof stage.updateBubble === "function") {
                 const target = lure.getActiveTarget() || (typeof lure.getSuggestedTarget === "function" ? lure.getSuggestedTarget(world) : null);
                 stage.updateBubble(target, world);
+                // 20 秒沒互動 → 左下播放球閃金指路（每個 dinoId 每 12 秒最多一次）
+                if (target && target.needsHintBeacon === true) {
+                    const now = Date.now();
+                    if (now - lastBeaconAt >= 12000 && app.dock && typeof app.dock.flashHint === "function") {
+                        lastBeaconAt = now;
+                        app.dock.flashHint();
+                    }
+                }
             }
         });
         void lastFrame;
@@ -240,6 +247,44 @@ export function createGameplayWiring(app) {
         // 點泡泡指路 → 對應玩具球閃金
         stage.events.on("bubble-hint", (icon) => {
             onBubbleHint(icon);
+        });
+
+        // 營火／提燈拖近蛋 → 暖心加速孵化
+        stage.events.on("prop-warm-egg", () => {
+            lure.boostProgress(5);
+        });
+
+        // 星星軟糖餵蛋 → 吃糖音效＋推進裂痕／嘴饞蛋吃飽孵化
+        stage.events.on("candy-feed-egg", () => {
+            const target = lure.getActiveTarget();
+            if (!target) return;
+            const ready = eggConditionsMet(target, worldState());
+            const fed = Number(target.candiesFed) || 0;
+            if (app.toySfx) app.toySfx.gulp(Math.min(fed + 1, 3));
+            // 嘴饞蛋只要在同場景，餵糖也能吃飽（不必先湊齊全部條件）
+            const hungry = target.dramaKind === "hungry";
+            if (!ready && !hungry) return;
+            const result = lure.feedCandy();
+            if (typeof stage.setEggCrackStage === "function") stage.setEggCrackStage(result.stage);
+            if (result.stage > 0 && app.toySfx) app.toySfx.eggCrack();
+            if (result.hatched && app.toySfx) app.toySfx.hatchFanfare();
+        });
+
+        // 星星軟糖餵恐龍 → 8 小節魔法變聲期
+        stage.events.on("candy-feed-dino", (index) => {
+            if (typeof index !== "number" || !app.mixer) return;
+            if (app.toySfx) app.toySfx.gulp(1);
+            if (typeof app.mixer.setMagicSlot === "function") app.mixer.setMagicSlot(index, 8);
+            const puppet = stage.puppets ? stage.puppets[index] : null;
+            if (puppet && typeof puppet.setMagicAura === "function") {
+                puppet.setMagicAura(true);
+                stage.time.delayedCall(8 * (4 * 60000 / 90), () => { if (puppet.active) puppet.setMagicAura(false); });
+            }
+            if (app.save) {
+                app.save.candiesFed = (Number(app.save.candiesFed) || 0) + 1;
+                if (typeof app.persist === "function") app.persist();
+            }
+            if (app.tracker) app.tracker.add("candiesFed", 1);
         });
 
         // 流星抓拍：Space 鍵觸發抓取；`C` 召喚流星雨

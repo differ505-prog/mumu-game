@@ -29,7 +29,7 @@ function steps(pairs) {
  * @type {ReadonlyArray<any>}
  */
 const SPECS = [
-    // ── 預設解鎖 6 隻（覆蓋 5 聲部）──
+    // ── 預設解鎖 3 隻新手龍（melody / beat / bass）──
     {
         id: "mumu-marimba", role: "melody", instrument: "marimba", bodyType: "mumu",
         pattern: steps([[0, "C5"], [2, "E5"], [4, "G5"], [6, "A5"], [8, "G5"], [10, "E5"], [12, "D5"], [14, "C5"]]),
@@ -52,19 +52,22 @@ const SPECS = [
         id: "cloud-harp", role: "harmony", instrument: "harp", bodyType: "cloud",
         pattern: steps([[0, "C5"], [3, "G5"], [6, "E5"], [8, "A5"], [11, "G5"], [14, "C6"]]),
         palette: { primary: 0xdfe9fb, secondary: 0x8be9fd, accent: 0x38bdf8, belly: 0xffffff },
-        rarity: "common", unlockedByDefault: true, recipe: null
+        rarity: "common", unlockedByDefault: false,
+        recipe: { theme: "snow-night", weather: "snow", prop: "campfire", requiredRoles: ["melody"], minSlots: 1, lureSeconds: 45 }
     },
     {
         id: "star-bell", role: "sparkle", instrument: "music_box", bodyType: "penguin",
         pattern: steps([[5, "C6"], [9, "A5"], [13, "G5"]]),
         palette: { primary: 0x2d3b55, secondary: 0xfffaf0, accent: 0xc084fc, belly: 0xffffff },
-        rarity: "common", unlockedByDefault: true, recipe: null
+        rarity: "common", unlockedByDefault: false,
+        recipe: { theme: "snow-night", weather: "aurora", prop: null, requiredRoles: ["melody", "beat"], minSlots: 2, lureSeconds: 45 }
     },
     {
         id: "frosty-marimba", role: "melody", instrument: "marimba", bodyType: "penguin",
         pattern: steps([[0, "D5"], [3, "E5"], [6, "G5"], [9, "A5"], [12, "G5"], [15, "D5"]]),
         palette: { primary: 0xbae6fd, secondary: 0x38bdf8, accent: 0xffffff, belly: 0xffffff },
-        rarity: "common", unlockedByDefault: true, recipe: null
+        rarity: "common", unlockedByDefault: false,
+        recipe: { theme: "snow-night", weather: "snow", prop: "dino-egg", requiredRoles: ["melody", "harmony"], minSlots: 2, lureSeconds: 50 }
     },
 
     // ── 其餘 18 隻（需透過食譜引誘解鎖）──
@@ -226,7 +229,7 @@ export function getDinoById(id) {
 }
 
 /**
- * 取得預設解鎖的 6 隻恐龍 id。
+ * 取得預設解鎖的 3 隻新手恐龍 id。
  * @returns {string[]}
  */
 export function getDefaultUnlockedIds() {

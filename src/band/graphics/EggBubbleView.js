@@ -9,6 +9,13 @@
  * `updateState(targetInfo, worldState)`、`wobble()`、`playHatch(onDone)`、
  * `setCrackStage(stage)`、`setReadyToHatch(ready)`、`destroy()`。
  *
+ * 4 種演戲式過家家（`dramaKind`）：
+ * - `"cold"`：結霜發抖打噴嚏＋火苗氣泡。
+ * - `"sleepy"`：睡帽緩慢呼吸＋樂器氣泡。
+ * - `"shy"`：躲在雪堆後探頭偷看＋天氣氣泡。
+ * - `"hungry"`：張小嘴咕嚕叫＋星星軟糖氣泡＋吃飽小星點。
+ * 停滯 >= 20 秒（`needsHintBeacon`）時蛋呼吸金光。
+ *
  * 設計鐵律：所有子元件一律使用相對座標 `(0, 0)`；零文字。
  *
  * 選項：
@@ -48,6 +55,23 @@ const WEATHER_STYLE = {
     starfall: { color: 0xfff3b0, shape: "comet" }
 };
 
+/**
+ * 小星點頂點（相對座標）。
+ * @param {number} cx
+ * @param {number} cy
+ * @param {number} radius
+ * @returns {Array<{ x: number, y: number }>}
+ */
+function dotStar(cx, cy, radius) {
+    const list = [];
+    for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? radius : radius * 0.45;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        list.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
+    }
+    return list;
+}
+
 export default class EggBubbleView extends Phaser.GameObjects.Container {
     /**
      * @param {any} scene
@@ -73,6 +97,18 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
         this.crackGfx = scene.add.graphics();
         /** @type {any} 「點這裡」小手層 */
         this.handGfx = scene.add.graphics();
+        /** @type {any} 4 種演戲表情層 */
+        this.dramaGfx = scene.add.graphics();
+        /** @type {any} 20 秒呼吸提示光 */
+        this.hintGlow = scene.add.circle(0, 0, 40, 0xffd166, 0);
+        /** @type {string} 目前演戲類型 */
+        this.dramaKind = "cold";
+        /** @type {number} 嘴饞蛋已吃軟糖數 */
+        this.candiesFed = 0;
+        /** @type {boolean} 是否需要呼吸提示 */
+        this.hintBeacon = false;
+        /** @type {any} */
+        this.hintTween = null;
         /** @type {string|null} */
         this.targetId = null;
         this.progress = 0;
@@ -89,7 +125,7 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
         /** @type {((icon: string) => void)|null} */
         this.onBubbleHint = options && typeof options.onBubbleHint === "function" ? options.onBubbleHint : null;
 
-        this.add([this.eggGlow, this.eggGfx, this.ringGfx, this.bubbleGfx, this.checkGfx, this.crackGfx, this.handGfx]);
+        this.add([this.eggGlow, this.hintGlow, this.eggGfx, this.dramaGfx, this.ringGfx, this.bubbleGfx, this.checkGfx, this.crackGfx, this.handGfx]);
         this.setSize(188, 160);
         this.setInteractive(new Phaser.Geom.Rectangle(-94, -112, 188, 160), Phaser.Geom.Rectangle.Contains);
         if (this.input) this.input.cursor = "pointer";
@@ -155,7 +191,21 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
             if (conditions.length >= 3) break;
             conditions.push({ icon: "role:" + role, done: activeRoles.includes(role) });
         }
-        this.conditions = conditions.slice(0, 3);
+        // 每次只顯示 1 顆漫畫思考氣泡（Story Bible §三.1）：優先挑「尚未達成的主要條件」，全達成則顯示蛋主題圖示
+        const candyKind = targetInfo.dramaKind === "hungry" || targetInfo.dramaKind === "candy";
+        /** @type {Array<{ icon: string, done: boolean }>} */
+        let picked;
+        if (candyKind) {
+            picked = [{ icon: "candy", done: false }];
+        } else {
+            const undone = conditions.find((c) => !c.done);
+            picked = undone ? [undone] : [{ icon: "done", done: true }];
+        }
+        this.conditions = picked;
+
+        // 4 種演戲式過家家＋20 秒呼吸提示
+        this.setDrama(targetInfo.dramaKind || "cold", Number(targetInfo.candiesFed) || 0);
+        this.setHintBeacon(targetInfo.needsHintBeacon === true);
 
         // 條件變化才重繪泡泡；進度變化 >= 1% 或切換目標才重繪外環（零空轉）
         const bubbleKey = this.targetId + "|" + this.conditions.map((c) => c.icon + (c.done ? "1" : "0")).join(",");
@@ -282,6 +332,18 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
      */
     drawIcon(g, icon, cx, cy) {
         const [kind, id] = icon.split(":");
+        if (kind === "candy") {
+            // 發光星星軟糖
+            g.fillStyle(0xffd166, 1);
+            this.drawShape(g, "star", cx, cy, 0xffd166);
+            g.fillStyle(0xffffff, 0.85);
+            g.fillCircle(cx - 4, cy - 5, 2.5);
+            return;
+        }
+        if (kind === "done") {
+            this.drawShape(g, "star", cx, cy, 0x4ade80);
+            return;
+        }
         if (kind === "theme") {
             const style = THEME_STYLE[id] || THEME_STYLE["snow-night"];
             this.drawShape(g, style.shape, cx, cy, style.color);
@@ -380,6 +442,20 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
             g.lineBetween(cx - 8, cy + 10, cx - 8, cy - 10);
             g.lineBetween(cx - 8, cy + 10, cx + 9, cy + 6);
             for (let i = 1; i <= 3; i++) g.lineBetween(cx - 8 + i * 4, cy - 10 + i * 2, cx - 8 + i * 3, cy + 10 - i);
+        } else if (shape === "star") {
+            // 五角星（星星軟糖／完成記號）
+            const r1 = 12, r2 = 5.2;
+            g.beginPath();
+            for (let i = 0; i < 10; i++) {
+                const a = -Math.PI / 2 + (i * Math.PI) / 5;
+                const r = i % 2 === 0 ? r1 : r2;
+                const px = cx + Math.cos(a) * r;
+                const py = cy + Math.sin(a) * r;
+                if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+            }
+            g.closePath();
+            g.fillPath();
+            g.strokePath();
         } else if (shape === "bell") {
             g.fillTriangle(cx - 8, cy + 8, cx + 8, cy + 8, cx, cy - 10);
             g.fillCircle(cx, cy + 10, 3);
@@ -388,6 +464,118 @@ export default class EggBubbleView extends Phaser.GameObjects.Container {
             for (let i = 0; i < 4; i++) {
                 g.fillRect(cx - 12 + i * 7, cy - 6 + (i % 2) * 2, 5, 14 + (i % 2) * 2);
             }
+        }
+    }
+
+    /**
+     * 切換 4 種演戲表情（僅在變化時重繪）。
+     * @param {string} kind `"cold"|"sleepy"|"shy"|"hungry"`
+     * @param {number} candiesFed
+     * @returns {void}
+     */
+    setDrama(kind, candiesFed) {
+        const next = ["cold", "sleepy", "shy", "hungry"].includes(kind) ? kind : "cold";
+        const fed = Math.max(0, Math.min(3, Math.round(candiesFed)));
+        if (next === this.dramaKind && fed === this.candiesFed && this.dramaDrawn) return;
+        this.dramaKind = next;
+        this.candiesFed = fed;
+        this.dramaDrawn = true;
+        this.drawDrama();
+        this.drawEgg();
+    }
+
+    /**
+     * 繪製演戲表情。
+     * @returns {void}
+     */
+    drawDrama() {
+        const g = this.dramaGfx;
+        g.clear();
+        const kind = this.dramaKind;
+        if (kind === "cold") {
+            // 結霜 + 發抖噴嚏
+            g.fillStyle(0xffffff, 0.75);
+            g.fillEllipse(-8, -18, 14, 9);
+            g.fillEllipse(6, 20, 12, 8);
+            g.lineStyle(2, 0xbfe3ff, 0.9);
+            g.strokeEllipse(0, 0, 46, 58);
+            g.fillStyle(0x2d1e15, 0.85);
+            g.fillCircle(-10, -6, 2.6);
+            g.fillCircle(9, -5, 2.6);
+            g.lineStyle(2, 0x2d1e15, 0.7);
+            g.beginPath();
+            g.moveTo(-6, 8);
+            g.lineTo(-2, 5);
+            g.lineTo(2, 8);
+            g.lineTo(6, 5);
+            g.strokePath();
+        } else if (kind === "sleepy") {
+            // 睡帽 + 閉眼
+            g.fillStyle(0xc084fc, 1);
+            g.fillTriangle(-18, -22, 16, -24, 22, -46);
+            g.fillCircle(22, -46, 6);
+            g.lineStyle(3, 0x2d1e15, 1);
+            g.lineBetween(-14, -6, -4, -6);
+            g.lineBetween(4, -6, 14, -6);
+            g.lineStyle(2, 0x2d1e15, 0.6);
+            g.beginPath();
+            g.arc(0, 10, 6, 0.2, Math.PI - 0.2, false);
+            g.strokePath();
+        } else if (kind === "shy") {
+            // 躲在雪堆後只露雙眼
+            g.fillStyle(0xfff9ed, 1);
+            g.fillEllipse(0, 22, 62, 30);
+            g.lineStyle(2, 0x2d1e15, 0.5);
+            g.strokeEllipse(0, 22, 62, 30);
+            g.fillStyle(0x2d1e15, 1);
+            g.fillCircle(-9, 0, 3.4);
+            g.fillCircle(9, 0, 3.4);
+            g.fillStyle(0xff9f45, 0.6);
+            g.fillCircle(-16, 10, 4);
+            g.fillCircle(16, 10, 4);
+        } else {
+            // hungry：張小嘴 + 吃飽小星點
+            g.fillStyle(0x2d1e15, 0.9);
+            g.fillEllipse(-9, -6, 6, 7);
+            g.fillEllipse(9, -6, 6, 7);
+            g.fillStyle(0x8c4a2f, 1);
+            g.fillEllipse(0, 12, 14, 10);
+            g.fillStyle(0xff7b72, 0.8);
+            g.fillEllipse(0, 15, 8, 5);
+            for (let i = 0; i < 3; i++) {
+                g.fillStyle(i < this.candiesFed ? 0xffd166 : 0xd8c7b0, 1);
+                g.fillPoints(dotStar(-12 + i * 12, 30, 4), true);
+            }
+        }
+    }
+
+    /**
+     * 20 秒停滯 → 呼吸金光引導。
+     * @param {boolean} on
+     * @returns {void}
+     */
+    setHintBeacon(on) {
+        const next = on === true;
+        if (next === this.hintBeacon) return;
+        this.hintBeacon = next;
+        if (this.hintTween) {
+            this.hintTween.stop();
+            this.hintTween = null;
+        }
+        if (next) {
+            this.hintGlow.setAlpha(0.35);
+            this.hintTween = this.scene.tweens.add({
+                targets: this.hintGlow,
+                alpha: { from: 0.18, to: 0.42 },
+                scale: { from: 0.9, to: 1.12 },
+                duration: 900,
+                yoyo: true,
+                repeat: -1,
+                ease: "Sine.easeInOut"
+            });
+        } else {
+            this.hintGlow.setAlpha(0);
+            this.hintGlow.setScale(1);
         }
     }
 

@@ -5,7 +5,7 @@
  * 清脆蛋裂、五聲歡呼和弦、接星閃耀音與營火／搖樹叮噹聲。
  *
  * 契約：`createToySfx(audioCtx, destinationNode?)` →
- * `{ giggle(), boing(), hatPop(), eggCrack(), hatchFanfare(), starDing(combo?), propChime(kind), setMuted(bool) }`
+ * `{ giggle(), boing(), hatPop(), eggCrack(), hatchFanfare(), starDing(combo?), propChime(kind), whirlwind(), heartbeat(), slideWhistle(up?), thump(), shiver(), snore(), gulp(step), fireworkPop(), setMuted(bool) }`
  *
  * 若 `audioCtx` 為 `null`（Node 測試或瀏覽器不支援 Web Audio），
  * 所有方法皆安全靜默、絕不拋錯。
@@ -226,6 +226,74 @@ export function createToySfx(audioCtx, destinationNode) {
             // sky：柔和彩色氣泡
             tone(1046.5, t0, 0.16, "sine", 0.08, 1318.5);
             tone(783.99, t0 + 0.06, 0.18, "triangle", 0.06, 987.77);
+        },
+
+
+        /** 藍色旋風：白噪音濾波掃頻。 */
+        whirlwind: () => {
+            if (!canPlay()) return;
+            const t0 = now() + 0.01;
+            try {
+                const rate = ctx.sampleRate || 44100;
+                const len = Math.max(1, Math.floor(rate * 1.1));
+                const buffer = ctx.createBuffer(1, len, rate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+                const src = ctx.createBufferSource(); src.buffer = buffer;
+                const filter = ctx.createBiquadFilter(); filter.type = "bandpass"; filter.Q.value = 1.4;
+                filter.frequency.setValueAtTime(400, t0);
+                filter.frequency.exponentialRampToValueAtTime(2600, t0 + 0.7);
+                filter.frequency.exponentialRampToValueAtTime(500, t0 + 1.05);
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0.0001, t0);
+                gain.gain.exponentialRampToValueAtTime(0.22, t0 + 0.25);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.1);
+                src.connect(filter); filter.connect(gain); gain.connect(out); src.start(t0); src.stop(t0 + 1.15);
+            } catch { /* 靜默降級 */ }
+        },
+        /** 低沉心跳咚咚。 */
+        heartbeat: () => {
+            const t0 = now() + 0.01;
+            tone(72, t0, 0.18, "sine", 0.3, 54);
+            tone(68, t0 + 0.28, 0.16, "sine", 0.24, 50);
+            tone(72, t0 + 0.85, 0.18, "sine", 0.28, 54);
+        },
+        /** 拎起滑稽滑哨（up 時上揚、否則下滑）。 */
+        slideWhistle: (up) => {
+            const t0 = now() + 0.01;
+            if (up === false) tone(980, t0, 0.32, "sine", 0.12, 340);
+            else tone(340, t0, 0.32, "sine", 0.12, 980);
+        },
+        /** 觸地軟膠低音鼓。 */
+        thump: () => {
+            const t0 = now() + 0.005;
+            tone(150, t0, 0.2, "sine", 0.28, 58);
+            noiseBurst(t0, 0.05, 500, 0.08);
+        },
+        /** 冷到發抖的牙齒喀喀聲。 */
+        shiver: () => {
+            const t0 = now() + 0.01;
+            for (let i = 0; i < 6; i++) noiseBurst(t0 + i * 0.07, 0.03, 3200, 0.1);
+        },
+        /** 呼呼雙音呼嚕聲。 */
+        snore: () => {
+            const t0 = now() + 0.01;
+            tone(180, t0, 0.35, "triangle", 0.1, 130);
+            tone(165, t0 + 0.45, 0.3, "triangle", 0.08, 120);
+        },
+        /** 吃糖音階上揚吞嚥（step 越高越高）。 */
+        gulp: (step) => {
+            const s = Math.max(0, Math.min(3, Math.floor(Number(step) || 0)));
+            const t0 = now() + 0.005;
+            tone(PENTA_MID[s], t0, 0.14, "sine", 0.16, PENTA_HIGH[s]);
+        },
+        /** 煙火綻放叮咚。 */
+        fireworkPop: () => {
+            const t0 = now() + 0.005;
+            noiseBurst(t0, 0.12, 1800, 0.14);
+            tone(PENTA_HIGH[0], t0 + 0.05, 0.3, "sine", 0.12);
+            tone(PENTA_HIGH[3], t0 + 0.12, 0.35, "sine", 0.1);
+            tone(PENTA_MID[2], t0 + 0.2, 0.4, "triangle", 0.08);
         },
 
         /**

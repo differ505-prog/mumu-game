@@ -5,7 +5,7 @@
  *
  * 職責：
  * - 聚合遊戲統計快照（stats）。
- * - 逐項比對 30 項成就條件，達成即寫入存檔、同步 Steam、觸發通知回呼。
+ * - 逐項比對兒童成就條件，達成即寫入存檔、同步 Steam、觸發通知回呼。
  * - 全部操作皆包在 try/catch 中，任何失敗都不影響遊戲主流程。
  */
 
@@ -26,17 +26,15 @@ export function createAchievementTracker(saveManager, steamBridge, onUnlock) {
         notesPlayed: 0,
         maxBandSize: 0,
         soloCount: 0,
-        stardust: 0,
-        pomodorosDone: 0,
-        focusMinutes: 0,
+        candiesFed: 0,
+        hatsChanged: 0,
+        magicBars: 0,
         bestCombo: 0,
         perfectHits: 0,
         themesUsed: 0,
         weathersUsed: 0,
         propsUsed: 0,
         unlockedCount: 0,
-        shareCount: 0,
-        importCount: 0,
         rareHatches: 0,
         legendaryHatches: 0,
         eggBuilderCount: 0,
@@ -108,9 +106,7 @@ export function createAchievementTracker(saveManager, steamBridge, onUnlock) {
         const unlockedCount = new Set(unlocked).size;
         return {
             ...stats,
-            stardust: Math.max(Number(state.stardust) || 0, stats.stardust),
-            pomodorosDone: Math.max(Number(state.pomodorosDone) || 0, stats.pomodorosDone),
-            focusMinutes: Math.max(Number(state.focusMinutes) || 0, stats.focusMinutes),
+            candiesFed: Math.max(Number(state.candiesFed) || 0, stats.candiesFed),
             unlockedCount
         };
     }
@@ -165,7 +161,7 @@ export function createAchievementTracker(saveManager, steamBridge, onUnlock) {
             stats.bestCombo = Math.max(stats.bestCombo, delta);
         } else if (key === "maxBandSize") {
             stats.maxBandSize = Math.max(stats.maxBandSize, delta);
-        } else if (key === "stardust" || key === "pomodorosDone" || key === "focusMinutes") {
+        } else if (key === "candiesFed") {
             stats[key] = Math.max(stats[key], delta);
         } else {
             stats[key] = (stats[key] || 0) + delta;
